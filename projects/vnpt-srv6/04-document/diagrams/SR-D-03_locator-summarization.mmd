@@ -1,0 +1,64 @@
+%% SR-D-03 – Locator và summarization (logical) – HLD v0.1, section 6.1.4 / 6.1.5
+%% Nguồn: DD-06 (Gate 1 Q-24, Q-27), DD-05, DD-02. MỌI GIÁ TRỊ LÀ VÍ DỤ ULA – khối thật chốt ở LLD (Q-14).
+%% Domain-id ví dụ: 01 = AGG-ACC, 02 = CELL-SITE (theo ví dụ fdbb:0:100::/40, fdbb:0:200::/40 của DD-06).
+%% Giá trị /40 của Algo 128 CELL-SITE, 129, 130 suy ra theo cùng quy tắc DD-06.
+flowchart TB
+  subgraph HIER["Phân cấp khối địa chỉ (ví dụ)"]
+    ROOT["fdbb::/16 – ULA ví dụ"]
+    SR["SRv6 locator – fdbb:0000::/24<br/>chỉ dùng cho SRv6"]
+    LO["Loopback – fdbb:1000::/24<br/>ngoài locator; /40 mỗi domain; /128 mỗi node"]
+    LK["Link p2p – fdbb:2000::/24<br/>/40 mỗi domain; không redistribute"]
+    MG["Quản trị – fdbb:3000::/24<br/>dự phòng (Q-09)"]
+    V4["IPv4, số AS – TBD (Q-14)"]
+    ROOT --> SR
+    ROOT --> LO
+    ROOT --> LK
+    ROOT --> MG
+    ROOT -.-> V4
+
+    B0["Algo 0 – uSID block fdbb:0::/32"]
+    B128["Algo 128 – uSID block fdbb:1::/32"]
+    B129["Algo 129 – uSID block fdbb:2::/32"]
+    B130["Algo 130 – uSID block fdbb:3::/32"]
+    SR --> B0
+    SR --> B128
+    SR --> B129
+    SR --> B130
+
+    S0A["AGG-ACC fdbb:0:100::/40"]
+    S0C["CELL-SITE fdbb:0:200::/40"]
+    S1A["AGG-ACC fdbb:1:100::/40"]
+    S1C["CELL-SITE fdbb:1:200::/40"]
+    S2A["AGG-ACC fdbb:2:100::/40"]
+    S2C["CELL-SITE fdbb:2:200::/40"]
+    S3A["AGG-ACC fdbb:3:100::/40"]
+    S3C["CELL-SITE fdbb:3:200::/40"]
+    B0 --> S0A
+    B0 --> S0C
+    B128 --> S1A
+    B128 --> S1C
+    B129 --> S2A
+    B129 --> S2C
+    B130 --> S3A
+    B130 --> S3C
+
+    NODE["Locator node /48 = block /32 + node uSID 16 bit<br/>node uSID = domain-id 8 bit + node-id 8 bit<br/>địa chỉ từng node: LLD"]
+    S0A -.-> NODE
+  end
+
+  subgraph SUM["Điểm summarize + redistribute 2 chiều tại UPEB-1 và UPEB-2"]
+    AAI["Instance AGG-ACC"]
+    BR["UPEB-1 / UPEB-2<br/>route-policy prefix-set + tag<br/>chặn quảng bá ngược"]
+    CSI["Instance CELL-SITE"]
+    AAI -->|"locator + loopback AGG-ACC"| BR
+    BR -->|"summary locator AGG-ACC /40 x 4 algorithm<br/>+ summary loopback AGG-ACC + UPA<br/>(gồm locator/loopback UPEB – Gate 1 Q-27)"| CSI
+    CSI -->|"locator + loopback CELL-SITE"| BR
+    BR -->|"summary locator CELL-SITE /40 x 4 algorithm<br/>+ summary loopback CELL-SITE + UPA"| AAI
+  end
+
+  classDef blk fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef sum fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef tbd fill:#eeeeee,color:#333,stroke:#666,stroke-dasharray: 4 3;
+  class ROOT,SR,LO,LK,MG,B0,B128,B129,B130,S0A,S0C,S1A,S1C,S2A,S2C,S3A,S3C,NODE blk;
+  class BR sum;
+  class V4 tbd;

@@ -1,0 +1,385 @@
+# Decision Log – vnpt-srv6
+# Lượt 1 (Agent 2 – Solution Architect, 2026-12-19). Phase HLD, tài liệu HLD.
+# Lượt 2 (Agent 2, 2026-12-19, sau Gate 1): đưa gate1_answers Q-22..Q-27, Q-30 vào DD-03, DD-04, DD-05, DD-06, DD-07,
+#   DD-08, DD-09, DD-10; ghi rõ phần TBD + rủi ro chương 14 cho DD-11, DD-15..DD-21 (kiến trúc sư approve mức tiêu chí/TBD).
+#   Nguồn Gate 1 ghi dạng "Gate 1 – state.yaml gate1_answers Q-xx". Không đổi trường status (người điều phối cập nhật).
+#   Không có decision mới.
+# Packs: sp-core-sr v0.1 (SR-DC-01..12), common-mgmt-ops v0.1 (MGMT-DC-01..05).
+# Chỉ đạo kiến trúc sư áp dụng:
+#  - HLD lượt này chỉ làm transport SRv6; dịch vụ chỉ nêu nguyên tắc (Gate 0 Q-16) -> một decision derived DD-14.
+#  - S-01, S-02 (xrdocs.io) coi là tier A (common/whitelist.yaml đã cập nhật), dù Source Registry ghi tier C.
+#  - INT-01 = 00-input/internal/feature-support-confirmation.md (tier internal, xác nhận Feature Navigator của kiến trúc sư).
+#    Dùng làm bằng chứng hỗ trợ platform, kèm nguồn tier A khi có. Giới hạn trong tài liệu tier A vẫn được tôn trọng.
+#  - Câu Medium (hội tụ, MTU, PCE, QoS, OOB/AAA, IPv4/AS...) để TBD hoặc nêu tiêu chí; gap đưa vào chương 14 và open_questions.
+#  - Mọi decision để proposed / needs_evidence / not_applicable. Chỉ kiến trúc sư chuyển sang approved.
+# Quy ước category: REQD = vendor bắt buộc; RCMD = vendor khuyến nghị; PROJECT = lựa chọn dự án (gồm quyết định của khách hàng).
+# Ghi chú: DD-04 và DD-13 là quyết định phạm vi/topology của khách hàng (Gate 0), không phải khẳng định kỹ thuật cần
+#          bằng chứng vendor -> để proposed với sources tham chiếu yêu cầu; kiến trúc sư có thể yêu cầu đổi sang needs_evidence.
+
+decisions:
+  # =====================================================================
+  # sp-core-sr
+  # =====================================================================
+  - id: DD-01
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-01
+    origin: catalog
+    topic: "Data plane transport"
+    category: PROJECT
+    options_considered: ["LDP/MPLS", "SR-MPLS", "SRv6 full SID", "SRv6 uSID"]
+    decision: "SRv6 uSID (micro-SID) là data plane duy nhất trên cả 2 domain (Aggregation & Access, Cell-Site); greenfield, không chạy song song MPLS/LDP/SR-MPLS."
+    justification: "Khách hàng đã chọn greenfield SRv6 uSID (FR-08, Gate 0 Q-01). Hỗ trợ platform: ASR 9000 hỗ trợ SRv6 trên line card thế hệ 3/4/5 (S-03-E01), uSID từ 7.3.1 (S-03-E02); NCS 540 hỗ trợ uSID từ 7.3.1 (S-10-E01), N540X-16Z8Q2C-D có trong danh sách PID của 24.2.21 (S-16-E03); kiến trúc sư xác nhận qua Feature Navigator cả 2 platform hỗ trợ uSID F3216 và line card ASR 9010 là gen 5 (INT-01). Thiết kế tham chiếu Cisco CST SRv6 chỉ dùng uSID (S-01-E18). Không có interworking MPLS vì VN-2 ngoài phạm vi (CON-09)."
+    requirement_ids: [FR-01, FR-07, FR-08, CON-01, CON-02, CON-06, CON-07, CON-08]
+    implication: "Mọi tính năng transport (TI-LFA, Flex-Algo, SR-TE/ODN, liên domain) phải dùng biến thể SRv6. Không dựa vào tính năng release 24.3.1/24.4.1 (24.2.21 là service pack, không có tính năng mới – S-16-E02, S-18-E02). Nhãn 'SR' trong Topology.jpg hiểu là SRv6 uSID (X-01 resolved)."
+    sources: [S-01, S-03, S-10, S-16, S-18, S-21, INT-01]
+    hld_section: "6.1.1, 6.1.3"
+    status: approved   # Gate 1 2026-12-19, trước đó: proposed
+
+  - id: DD-02
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-02
+    origin: catalog
+    topic: "Định dạng SRv6 SID / uSID carrier"
+    category: REQD
+    options_considered: ["full 128-bit SID", "uSID F3216 (block 32 bit, uSID 16 bit)", "định dạng khác vendor hỗ trợ"]
+    decision: "uSID F3216 thống nhất trên toàn mạng (cả 2 domain, mọi Flex-Algo): uSID block 32 bit, node uSID 16 bit, locator /48 trên mọi node. N540X-16Z8Q2C-D bật hw-module profile 'segment-routing srv6 mode micro-segment format f3216' (cần reload)."
+    justification: "IOS XR hỗ trợ uSID dạng 3216 (S-03-E03); F3216 là định dạng mặc định và duy nhất hỗ trợ từ 7.3.1 trên NCS 540 (S-10-E06); một SRv6 uSID domain phải dùng một UCF format duy nhất (S-03-E04) – áp dụng cho cả 2 IS-IS instance vì là một SRv6 domain end-to-end. Locator /48 bắt buộc với F3216 (S-01-E17, S-03-E05). NCS 540 phải bật hw-module profile và reload (S-10-E02, S-10-E03, S-01-E22). Xác nhận hỗ trợ F3216 trên cả 2 platform (INT-01). Full SID bị loại: PMTUD SRv6 không hỗ trợ full-length SID trên ASR 9000 (S-03-E28) và overhead SRH lớn hơn (S-03-E29)."
+    requirement_ids: [FR-08, CON-06, CON-07, CON-08, FR-05]
+    implication: "Locator /48 cố định -> quy hoạch IP (DD-06) xây trên block /32 và node uSID 16 bit. Thứ tự triển khai CSG phải gồm bước bật hw-module profile + reload trước khi cấu hình SRv6. Ngân sách SID: ASR 9000 underlay H-Insert 12 SID (2 carrier x 6), overlay H-Encaps 3 SID (S-03-E19, S-03-E20); NCS 540 ví dụ output ghi Max-H-Insert/Max-H-Encap 3 SID (S-10-E14, S-10-E15, không ghi model) -> rủi ro R-01, cần xác minh."
+    sources: [S-01, S-03, S-10, S-19, S-25, INT-01]
+    hld_section: "6.1.3"
+    status: approved   # Gate 1 2026-12-19, trước đó: proposed
+
+  - id: DD-03
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-03
+    origin: catalog
+    topic: "Cấu trúc IGP domain"
+    category: RCMD
+    options_considered:
+      - "Một domain phẳng (IS-IS L2 only) cho cả 2 vùng"
+      - "IS-IS L1/L2 trong một instance (Cell-Site = L1, Aggregation & Access = L2)"
+      - "Nhiều IS-IS instance tách domain: instance Aggregation & Access và instance Cell-Site; uPE biên chạy cả hai"
+    decision: "Hai IS-IS instance riêng biệt: (1) instance 'AGG-ACC' gồm 2 AGG + 7 uPE; (2) instance 'CELL-SITE' gồm 2 CSG + 2 uPE biên. Chỉ 2 uPE biên (ASR 9010) chạy đồng thời cả hai instance (multi-instance, cùng loopback). Mỗi instance có instance-id duy nhất (dùng cho BGP-LS tới SR-PCE). Mỗi instance chạy Level-2-only (Gate 1 Q-25). Link UPEB-1 - UPEB-2 thuộc cả hai instance (Gate 1 Q-22; topology ở DD-04). Đặt administrative distance khác nhau cho 2 instance trên uPE biên."
+    justification: "Khách hàng yêu cầu 2 miền IS-IS riêng biệt, uPE biên thuộc cả 2 (FR-15, FR-03, Gate 0 A-06/A-03) -> loại phương án một domain phẳng. Giữa L1/L2 và multi-instance: thiết kế tham chiếu Cisco CST dùng các IGP instance riêng để phân đoạn mạng, mỗi domain một instance identifier (S-01-E02, S-01-E03); node biên chạy 2 tiến trình IS-IS (S-02-E01); IOS XR cho phép nhiều IS-IS instance trên cùng loopback cho node biên (S-05-E06, S-12-E05), tới 32 instance (S-09-E01), instance dùng chung interface khi instance-id khác nhau (S-09-E02). Instance-id duy nhất cần cho PCE (S-02-E02). Cisco khuyến nghị cấu hình AD khác nhau giữa 2 instance (S-09-E04). Hỗ trợ multi-instance trên cả 2 platform (INT-01). Quy mô 9 và 4 node rất nhỏ so với khuyến nghị không quá 2000 router/IGP domain (S-01-E27) – lý do tách là cô lập lỗi và theo yêu cầu khách hàng, không phải scale. Level-2-only: kiến trúc sư chốt tại Gate 1 (Q-25) – lựa chọn dự án để mỗi instance là một vùng phẳng (không có trích đoạn tier A về level trong từng instance; không ảnh hưởng category RCMD của quyết định multi-instance)."
+    requirement_ids: [FR-03, FR-15, FR-02, FR-16, FR-04]
+    implication: "Reachability giữa 2 instance phải qua redistribution có kiểm soát tại uPE biên (DD-05). Lỗi/flap trong instance CELL-SITE không lan sang AGG-ACC (chỉ summary + UPA). SR-PCE cần topology từng instance qua BGP-LS (DD-10). TI-LFA tính trong từng instance, không xuyên ranh giới (R-08). Cần NET riêng cho mỗi instance (S-15-E01). Level-2-only cả 2 instance -> không có route leaking L1/L2 trong instance; mọi trao đổi prefix giữa 2 domain chỉ qua redistribution tại uPE biên. Interface UPEB-1 - UPEB-2 cấu hình trong cả 2 instance (adjacency L2 ở mỗi instance; metric từng instance chốt ở LLD). Kiểm chứng multi-instance + redistribution trên 24.2.21 trong PoC trước LLD (Gate 1 Q-30, outline 13.2)."
+    sources: [S-01, S-02, S-05, S-09, S-12, S-15, INT-01, "Gate 1 – state.yaml gate1_answers Q-25", "Gate 1 – state.yaml gate1_answers Q-22"]
+    hld_section: "6.1.2"
+    status: approved   # Gate 1 2026-12-19, trước đó: proposed
+
+  - id: DD-04
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-04
+    origin: catalog
+    topic: "Topology vật lý access/aggregation"
+    category: PROJECT
+    options_considered: ["ring", "hub-and-spoke dual-homed", "mesh một phần"]
+    decision: "Ring theo mô hình đại diện: domain Aggregation & Access gồm 2 ring dùng chung cặp AGG (vòng trong AGG-1 - uPE - uPE - uPE - AGG-2; vòng ngoài AGG-1 - uPE - UPEB-1 - UPEB-2 - uPE - AGG-2), có link trực tiếp AGG-1 - AGG-2 thuộc instance AGG-ACC (Gate 1 Q-26) khép kín cả 2 ring tại cặp AGG; domain Cell-Site gồm 1 ring UPEB-1 - CSG-1 - CSG-2 - UPEB-2, khép kín trong instance CELL-SITE bằng link UPEB-1 - UPEB-2. Link UPEB-1 - UPEB-2 (thuộc vòng ngoài) tham gia cả hai instance AGG-ACC và CELL-SITE (Gate 1 Q-22). Link AGG-1 - AGG-2 chỉ thuộc AGG-ACC."
+    justification: "Topology do khách hàng cố định (FR-16, Gate 0 Q-05/A-01, A-02, A-03) và bổ sung tại Gate 1: link UPEB-1 - UPEB-2 thuộc cả 2 instance (Q-22), có link trực tiếp AGG-1 - AGG-2 trong AGG-ACC (Q-26). Ring 2-connected cho phép TI-LFA bảo vệ đầy đủ (S-26-E01: TI-LFA đảm bảo coverage trong mạng two-connected; S-19-E08: 100% coverage). Khi link UPEB-1 - UPEB-2 thuộc CELL-SITE, topology instance CELL-SITE là vòng khép kín 4 node (không phải chuỗi) -> TI-LFA trong CELL-SITE có backup cho mọi link/node đơn, kể cả đường tới UPEB-1/UPEB-2. Link AGG-1 - AGG-2 làm mỗi ring AGG-ACC khép vòng trực tiếp qua cặp AGG, không phải đi vòng qua ring kia. IOS XR cho phép nhiều instance dùng chung một interface khi instance-id khác nhau (S-09-E02)."
+    requirement_ids: [FR-16, FR-02, FR-07, FR-12]
+    implication: "Ring là failure domain chính: lỗi 2 điểm trên cùng ring cô lập node giữa 2 điểm lỗi. Link AGG-1 - AGG-2 là đoạn chung của cả 2 ring AGG-ACC: khi link này lỗi, hai ring vẫn liên thông qua nhau (topology dạng 'số 8' quanh cặp AGG) nhưng đường backup dài hơn; nếu link này đi chung cáp/duct với link khác thì phải khai báo SRLG (dữ liệu chờ Q-15). Link UPEB-1 - UPEB-2 dùng chung giữa 2 instance: một lỗi vật lý ảnh hưởng đồng thời cả 2 instance (TI-LFA mỗi instance tự xử lý trong instance của mình); metric từng instance và tương tác với redistribution tại uPE biên chốt ở LLD và kiểm chứng PoC (13.2). Tốc độ link chưa có (Q-08). Sơ đồ SR-D-01, SR-D-02, SR-D-05 phải thể hiện link AGG-1 - AGG-2 và link UPEB-1 - UPEB-2 thuộc 2 instance."
+    sources: [S-09, S-19, S-26, "Gate 1 – state.yaml gate1_answers Q-22", "Gate 1 – state.yaml gate1_answers Q-26"]
+    hld_section: "5.1, 6.1.1, 6.1.2"
+    status: approved   # Gate 1 2026-12-19, trước đó: proposed
+
+  - id: DD-05
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-05
+    origin: catalog
+    topic: "Kết nối end-to-end giữa 2 IGP domain"
+    category: RCMD
+    options_considered:
+      - "Redistribute summary locator SRv6 (+ loopback) giữa 2 IS-IS instance tại uPE biên, kèm UPA (mô hình Cisco CST SRv6)"
+      - "BGP-LU (chỉ áp dụng SR-MPLS – loại vì data plane SRv6)"
+      - "SR-TE end-to-end qua SR-PCE/ODN cho mọi lưu lượng"
+      - "Kết hợp: summary + UPA cho reachability nền tảng; ODN qua SR-PCE cho dịch vụ cần SLA liên domain"
+    decision: "Phương án kết hợp theo Cisco Converged SDN Transport SRv6 (S-01): (a) tại 2 uPE biên, khối locator của mỗi domain được summarize theo từng algorithm (Algo 0 và từng Flex-Algo) ở độ dài /40 và redistribute sang instance kia; khối loopback của mỗi domain cũng summarize và redistribute; (b) redistribution hai chiều luôn qua route-policy dùng prefix-set và tag để chặn quảng bá ngược về domain gốc; (c) summary bật UPA (adv-unreachable) và prefix UPA được redistribute qua ranh giới để PE đầu vào phát hiện nhanh PE đích mất; (d) dịch vụ cần đường SLA end-to-end (low-latency có ràng buộc, disjoint giữa các head-end) dùng ODN với SR-PCE thấy topology cả 2 instance qua BGP-LS (DD-10); (e) locator và loopback của uPE biên (cấp từ khối AGG-ACC – DD-06) được quảng bá trong instance CELL-SITE theo khuyến nghị CST: nằm trong summary AGG-ACC /40 (theo từng algorithm) và summary loopback AGG-ACC mà cả 2 uPE biên quảng bá vào CELL-SITE kèm UPA (Gate 1 Q-27; S-01-E05, S-01-E08), không thiết kế cơ chế quảng bá riêng ngoài mô hình S-01; cách cấu hình cụ thể trên uPE biên chốt ở LLD theo S-01 và kiểm chứng PoC. Link prefix không redistribute giữa instance; link UPEB-1 - UPEB-2 thuộc cả 2 instance (Gate 1 Q-22) nhưng prefix link vẫn không redistribute."
+    justification: "CON-03 yêu cầu giải pháp từ tài liệu official Cisco. S-01 (tier A theo kiến trúc sư): dùng IGP instance riêng, khác biệt chính là summarization, redistribution giữa instance và UPA (S-01-E02, S-01-E04); tại mỗi ranh giới khối locator IPv6 được summarize và redistribute sang domain kề (S-01-E05), cho reachability giữa 2 node bất kỳ (S-01-E06); summary theo algorithm (S-01-E07, S-01-E15, S-01-E16); redistribution phải dùng route-policy với prefix-set/tag, nếu quảng bá ngược sẽ loop (S-01-E09, S-01-E10); UPA phải redistribute qua ranh giới (S-01-E12) để chuyển mạch nhanh (S-01-E14). Đối chiếu config guide cisco.com 24.x: summarization locator tại ABR/ASBR (S-03-E09, S-03-E10, S-03-E14, S-10-E10); redistribution giữa instance phải gồm locator trong policy để tránh loop (S-03-E11, S-03-E12, S-10-E09); UPA từ 7.8.1 trên cả 2 platform (S-05-E01, S-05-E05, S-12-E01, S-12-E04); cẩn trọng khi redistribute giữa instance, route tag trong policy (S-09-E03, S-09-E05, S-09-E06). TechNote Cisco: mỗi vùng quảng bá một summary (S-19-E04), SRv6 dựng tunnel E2E chỉ dựa trên reachability IPv6 (S-19-E06). Inter-domain path computation cần PCE (S-02-E03, S-04-E10, S-04-E11). Loại 'chỉ ODN cho mọi lưu lượng' vì phụ thuộc hoàn toàn controller và SRv6-TE trên ASR 9000 chỉ hỗ trợ PCE-delegated (S-04-E03, S-04-E06). Quảng bá locator uPE biên trong CELL-SITE: kiến trúc sư chốt theo khuyến nghị CST (S-01) và DD-05 (Gate 1 Q-27). Kiểm chứng trên 24.2.21 bằng PoC trước LLD (Gate 1 Q-30)."
+    requirement_ids: [FR-04, FR-15, CON-03, FR-12, FR-13, FR-14, FR-07]
+    implication: "Hai uPE biên là điểm redistribution hai chiều -> rủi ro loop nếu policy/tag sai; bắt buộc review policy ở LLD. Summarization ẩn trạng thái prefix con (S-01-E13) -> phụ thuộc UPA cho phát hiện lỗi PE đích. Khi một uPE biên lỗi, uPE biên còn lại vẫn quảng bá summary nên reachability giữ được (SR-RC-08 thỏa: 2 node border). Thiết kế tham chiếu kiểm chứng ở IOS-XR 7.8.1, dự án 24.2.21 (R-03) -> PoC là điều kiện trước LLD (Gate 1 Q-30; danh sách test ở outline 13.2: redistribution/summary theo Flex-Algo, UPA, ODN liên domain). Flex-Algo giữ nguyên algorithm qua redistribution chỉ có trong S-01 (R-02) -> test PoC. Locator uPE biên trong CELL-SITE đi qua summary AGG-ACC (Q-27): CSG đến locator UPEB-1 theo longest-prefix-match của summary, có thể vào qua UPEB-2 rồi đi tiếp trong AGG-ACC tùy metric – đúng về reachability nhưng có thể không tối ưu; khi UPEB-1 lỗi, UPA của UPEB-2 báo locator UPEB-1 không đến được. Hành vi này phải được xác nhận trong PoC (R-17). Link UPEB-1 - UPEB-2 thuộc cả 2 instance: policy redistribution phải bảo đảm route học qua instance này không bị quảng bá ngược qua cùng link ở instance kia (R-12)."
+    sources: [S-01, S-02, S-03, S-04, S-05, S-09, S-10, S-12, S-19, S-24, S-27, "Gate 1 – state.yaml gate1_answers Q-27", "Gate 1 – state.yaml gate1_answers Q-22", "Gate 1 – state.yaml gate1_answers Q-30"]
+    hld_section: "6.1.5, 7.1, 9"
+    status: approved   # Gate 1 2026-12-19, trước đó: proposed
+
+  - id: DD-06
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-06
+    origin: catalog
+    topic: "Quy hoạch địa chỉ và SRv6 locator (mức HLD)"
+    category: PROJECT
+    options_considered: ["GUA của nhà mạng", "ULA", "kết hợp"]
+    decision: "Dùng ULA (khối ví dụ fdbb::/16, khối thật chốt ở LLD) chia theo chức năng, mỗi chức năng một khối riêng: (1) SRv6 locator – khối cha /24 chỉ dùng cho SRv6 (ví dụ fdbb:0000::/24); mỗi algorithm một uSID block /32 (Algo 0, 128, 129, 130 – ví dụ fdbb:0::/32, fdbb:1::/32, fdbb:2::/32, fdbb:3::/32); trong block, 16 bit node uSID = 8 bit domain-id + 8 bit node-id; summary theo domain theo algorithm ở /40 (ví dụ Algo 0 AGG-ACC fdbb:0:100::/40, Algo 0 CELL-SITE fdbb:0:200::/40); locator node /48. (2) Loopback – khối /24 riêng, ngoài locator SRv6 (Gate 1 Q-24) (ví dụ fdbb:1000::/24), /40 mỗi domain, /128 mỗi node; summarize tại uPE biên cùng cơ chế DD-05. (3) Link p2p – khối /24 riêng (ví dụ fdbb:2000::/24), /40 mỗi domain; không redistribute giữa instance; độ dài prefix link chốt ở LLD. (4) Quản trị – khối /24 dự phòng (ví dụ fdbb:3000::/24), phụ thuộc mô hình quản trị (Q-09). (5) IPv4 và số AS: TBD (Q-14). uPE biên lấy locator/loopback từ domain AGG-ACC; trong CELL-SITE chúng đến được qua summary AGG-ACC do 2 uPE biên quảng bá (DD-05, Gate 1 Q-27). Địa chỉ từng node thuộc LLD."
+    justification: "Khách hàng cho tự thiết kế, ULA làm ví dụ (FR-05, CON-12, Gate 0 A-08); Cisco TechNote cho phép locator từ ULA (S-19-E02) và locator độc lập với địa chỉ IPv6 của node (S-19-E03). Khối cha /24 chỉ dành SRv6 theo khuyến nghị Cisco (S-01-E19). Cấu trúc domain 8 bit + node 8 bit theo S-01-E20; summary theo Flex-Algo ở /40 (S-01-E16); mỗi Flex-Algo một schema locator riêng (S-19-E07, S-07-E01). Ràng buộc platform: tối đa 8 uSID locator mỗi node (S-03-E06, S-10-E11) – thiết kế dùng 4; tối đa 64 uSID block toàn mạng (S-03-E07, S-10-E08) – dùng 4; SID block không quá 40 bit (S-10-E07) – dùng 32 bit; locator /48 (DD-02). Byte general-use phải bằng 0 trên NCS (S-01-E21) – LLD đối chiếu cấu trúc bit S-01. Loopback để khối riêng ngoài locator: kiến trúc sư chốt tại Gate 1 (Q-24), giữ khối SRv6 chỉ dành cho SRv6 (S-01-E19); phương án đặt loopback trong locator (S-19-E05) đã xét và không chọn."
+    requirement_ids: [FR-05, CON-12, FR-08, FR-13, FR-04, FR-16]
+    implication: "Tối đa 255 node mỗi domain và 255 domain theo cấu trúc (S-01-E20); đủ cho mô hình đại diện, định cỡ mở rộng chờ Q-17. Khi thêm ring CSG mới: thêm node vào domain CELL-SITE hiện có hoặc cấp domain-id mới (quyết định khi có Q-17). LLD phải kiểm tra dải node uSID không chồng dải local uSID (LIB) theo config guide. Loopback ngoài locator -> mỗi uPE biên có 2 nhóm summary cần redistribute (locator theo algorithm và loopback), route-policy/prefix-set ở LLD phải gồm cả hai khối. Cần chốt khối ULA thật, IPv4 và số AS (Q-14)."
+    sources: [S-01, S-03, S-07, S-10, S-19, "Gate 1 – state.yaml gate1_answers Q-24", "Gate 1 – state.yaml gate1_answers Q-27"]
+    hld_section: "6.1.4, 12"
+    status: approved   # Gate 1 2026-12-19, trước đó: proposed
+
+  - id: DD-07
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-07
+    origin: catalog
+    topic: "Cơ chế bảo vệ và hội tụ (TI-LFA, microloop avoidance)"
+    category: RCMD
+    options_considered: ["TI-LFA link protection", "TI-LFA node protection", "TI-LFA SRLG", "microloop avoidance", "BFD (xem DD-15)"]
+    decision: "Bật TI-LFA SRv6 trên mọi interface transport của cả 2 instance, cho Algo 0 và mọi Flex-Algo; mặc định link protection. Node protection và SRLG protection (cần tiebreaker) – chưa chốt, tiêu chí: mục tiêu hội tụ và dữ liệu cáp/duct chung (Q-15). Bật microloop avoidance SR. Policy SRv6-TE/ODN dùng protected segments. Lỗi ở domain khác/PE đích được xử lý bằng UPA (DD-05). Mục tiêu thời gian hội tụ: TBD (Q-15)."
+    justification: "FR-12 yêu cầu IS-IS + TI-LFA. Hỗ trợ TI-LFA SRv6: S-01-E26, S-10-E13 (link protection mặc định), S-03-E18 (node/SRLG cần tiebreaker), S-14-E01 (SRLG), INT-01. TI-LFA kèm microloop avoidance đạt 100% topology coverage (S-19-E08); TI-LFA SRv6 cùng thuật toán với SR-MPLS (S-26-E02) và đảm bảo coverage cho mạng two-connected (S-26-E01) – topology ring đáp ứng. TI-LFA có thể tắt theo từng algorithm (S-10-E12) – thiết kế giữ bật. ODN SRv6 dùng protected segments (S-04-E09). UPA cho phát hiện nhanh PE đích mất qua ranh giới (S-05-E04, S-01-E14)."
+    requirement_ids: [FR-12, FR-16, FR-13, FR-14, CON-04]
+    implication: "Topology sau Gate 1: ring CELL-SITE khép kín trong IGP nhờ link UPEB-1 - UPEB-2 thuộc cả 2 instance (Q-22) và 2 ring AGG-ACC khép qua link AGG-1 - AGG-2 (Q-26) -> cả 2 instance two-connected, TI-LFA link protection có backup cho mọi link đơn trong instance (S-26-E01). Backup path trên CSG chèn SRH (H-Insert): ví dụ output NCS 540 ghi Max-H-Insert 3 SID (S-10-E14) – trên ring 4 node danh sách repair ngắn nhưng cần xác minh (R-01, Q-29 – test PoC). Trong Flex-Algo disjoint 129/130 (DD-09), topology mỗi plane bị cắt nên có thể không có backup trong plane – kiến trúc sư chấp nhận và yêu cầu ghi rủi ro R-14 (Gate 1 Q-23); hành vi TI-LFA trong dual-plane phải test PoC. Bảo vệ xuyên ranh giới instance không có tài liệu tier A (R-08). Giá trị hội tụ để TBD (CON-04, A-10)."
+    sources: [S-01, S-03, S-04, S-05, S-10, S-14, S-19, S-26, INT-01, "Gate 1 – state.yaml gate1_answers Q-22", "Gate 1 – state.yaml gate1_answers Q-23", "Gate 1 – state.yaml gate1_answers Q-26"]
+    hld_section: "6.1.6, 9"
+    status: approved   # Gate 1 2026-12-19, trước đó: proposed
+
+  - id: DD-08
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-08
+    origin: catalog
+    topic: "Flexible Algorithm – low-latency"
+    category: PROJECT
+    options_considered: ["không dùng", "Flex-Algo low-latency (metric delay)", "Flex-Algo theo affinity/disjoint (xem DD-09)", "nhiều Flex-Algo"]
+    decision: "Algo 0 (IGP metric) cho lưu lượng mặc định. Flex-Algo 128 = low-latency, metric type delay, trên mọi node của cả 2 instance với FAD giống hệt nhau. Bật đo delay link (performance measurement) trên mọi link transport. Mỗi node một locator Algo 128 (DD-06); summary Algo 128 theo domain tại uPE biên (DD-05). Dịch vụ cần low-latency được steer bằng Automated Steering tới Flex-Algo (color -> algo); khi cần ràng buộc E2E bổ sung thì dùng ODN qua SR-PCE (DD-10)."
+    justification: "FR-13 yêu cầu Flex-Algo cho đường low-latency. Giá trị algorithm trong dải 128-255 (S-03-E17, S-13-E03). SRv6 Flex-Algo dùng locator riêng theo algorithm (S-07-E01, S-03-E16, S-10-E11). Metric delay dùng giá trị delay quảng bá trên link (S-07-E04). FAD phải nhất quán giữa domain (S-07-E03, S-13-E02); thiếu FAD hợp lệ thì Flex-Algo không hoạt động (S-07-E05). Flex-Algo Prefix Metric cho đường tối ưu qua nhiều domain (S-07-E02, S-13-E01). Summary gắn algorithm (S-01-E15, S-03-E14). Automated Steering tới Flex-Algo trên NCS 540 (S-10-E21). Hỗ trợ Flex-Algo SRv6 trên cả 2 platform (INT-01)."
+    requirement_ids: [FR-13, FR-04, FR-14]
+    implication: "Cần đo delay link trên mọi link, gồm N540X-16Z8Q2C-D – chưa có trích đoạn tier A xác nhận link delay measurement trên PID này (S-17-E02 chỉ nói delay measurement cho IP endpoint) -> R-09, Q-28 vẫn mở: xác minh với Cisco và đưa vào danh sách test PoC trước LLD (Gate 1 Q-30, outline 13.2). Summary Algo 128 qua redistribution giữa 2 instance chỉ dựa trên S-01 (R-02) – test PoC. Không dùng generic metric (24.2.1 chỉ trên một số biến thể NCS 540, không gồm N540X-16Z8Q2C-D – S-13-E05). Không dùng Flex-Algo bandwidth optimization (24.4.1). Thêm 1 locator mỗi node."
+    sources: [S-01, S-03, S-07, S-10, S-13, S-17, INT-01, "Gate 1 – state.yaml gate1_answers Q-30"]
+    hld_section: "6.1.7, 7.2, 13.2"
+    status: approved   # Gate 1 2026-12-19, trước đó: proposed
+
+  - id: DD-09
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-08
+    origin: catalog
+    topic: "Flexible Algorithm – đường disjoint"
+    category: PROJECT
+    options_considered:
+      - "Flex-Algo dual-plane: Algo 129 (plane A) và Algo 130 (plane B) dùng affinity exclude, tô màu link theo 2 nửa ring"
+      - "Disjoint do SR-PCE tính (ODN với ràng buộc disjoint) trên topology đầy đủ"
+      - "Kết hợp: dual-plane Flex-Algo cho cặp dịch vụ cố định; SR-PCE disjoint cho cặp policy giữa các head-end khác nhau"
+    decision: "Phương án kết hợp (kiến trúc sư chọn tại Gate 1 Q-23): (1) Flex-Algo 129/130 dual-plane theo affinity (exclude) với quy tắc tô màu link theo 2 nửa ring ở cả 2 domain (gán màu từng link ở LLD); cặp dịch vụ cần disjoint steer vào 2 plane khác nhau; (2) disjoint giữa các head-end khác nhau dùng SR-PCE tính (ODN với ràng buộc disjoint – DD-10). Trade-off mất backup TI-LFA trong plane được chấp nhận và ghi rủi ro R-14. Quy tắc tô màu phải xét link AGG-1 - AGG-2 (Q-26) và link UPEB-1 - UPEB-2 thuộc 2 instance (Q-22)."
+    justification: "FR-13 yêu cầu Flex-Algo cho đường disjoint; kiến trúc sư chọn mô hình kết hợp dual-plane + SR-PCE và yêu cầu ghi R-14 (Gate 1 Q-23). Flex-Algo tính đường include/exclude link theo màu (S-13-E04); dải 128-255 (S-13-E03); FAD nhất quán giữa domain (S-07-E03). SR-PCE dùng được Flex-Algo để tính đường multi-domain (S-06-E03). Tổng locator mỗi node 4 (Algo 0/128/129/130) trong giới hạn 8 (S-03-E06, S-10-E11) và 4 block trong giới hạn 64 (S-03-E07)."
+    requirement_ids: [FR-13, FR-14, FR-04, FR-12]
+    implication: "Trên ring, mỗi plane loại bớt link nên topology plane gần như chuỗi -> TI-LFA trong plane có thể không có backup (R-14, đã được kiến trúc sư chấp nhận tại Gate 1); dịch vụ disjoint dựa vào đường ở plane còn lại (cặp dịch vụ) hoặc SR-PCE tính lại đường khi lỗi. Link AGG-1 - AGG-2 và link UPEB-1 - UPEB-2 chỉ gán cho một plane hoặc dùng chung tùy quy tắc tô màu ở LLD – dùng chung làm giảm tính disjoint. Disjoint giữa head-end qua SR-PCE phụ thuộc SR-PCE hỗ trợ SRv6 multi-domain (R-04, Q-31). Disjoint liên domain qua redistribution theo algorithm chỉ có tài liệu S-01 (R-02). Thêm 2 locator mỗi node. Quy tắc tô màu phải giữ mỗi plane liên thông qua ranh giới (qua uPE biên khác nhau). Test PoC: summary 129/130 qua ranh giới, TI-LFA trong dual-plane, disjoint qua SR-PCE (outline 13.2)."
+    sources: [S-03, S-06, S-07, S-13, S-01, INT-01, "Gate 1 – state.yaml gate1_answers Q-23", "Gate 1 – state.yaml gate1_answers Q-30"]
+    hld_section: "6.1.7, 7.2, 13.2"
+    status: approved   # Gate 1 2026-12-19, trước đó: proposed
+
+  - id: DD-10
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-09
+    origin: catalog
+    topic: "SR-TE, ODN và PCE"
+    category: REQD
+    options_considered: ["không dùng SR-TE", "ODN với head-end tự tính đường", "ODN với SR-PCE (PCE-delegated)", "controller Crosswork khởi tạo policy qua PCEP"]
+    decision: "SRv6-TE ODN với đường động do SR-PCE tính (PCE-delegated) cho các color cần SLA liên domain; không dùng head-end tự tính và không dùng policy do PCE khởi tạo qua PCEP. 2 SR-PCE dự phòng (sản phẩm: SR-PCE trên XRv 9000 theo khuyến nghị Cisco hoặc SR-PCE thuộc Crosswork – TBD Q-18). SR-PCE học topology cả 2 IS-IS instance qua BGP-LS, mỗi instance một instance-id, tối thiểu 2 node cấp BGP-LS mỗi instance (đề xuất 2 AGG cho AGG-ACC, 2 uPE biên cho CELL-SITE). Head-end gồm CSG, uPE, AGG. Policy ODN dùng protected segments. SR-PCE đảm nhận tính đường disjoint giữa các head-end khác nhau (phần SR-PCE của mô hình disjoint kết hợp – DD-09, Gate 1 Q-23). Báo cáo SR policy qua BGP-LS khi Crosswork cần. Vị trí đặt PCE: TBD."
+    justification: "FR-14 yêu cầu ODN với SR-PCE/Crosswork. Giới hạn vendor ASR 9000 24.x: chỉ hỗ trợ SRv6 policy PCE-delegated (S-04-E03); không hỗ trợ head-end computed dynamic paths và PCE-initiated qua PCEP (S-04-E05, S-04-E06); PCE override không hỗ trợ SRv6 (S-06-E07) -> category REQD. CST SRv6: ODN phải do SR-PCE tính, cho cả intra và inter-domain (S-01-E23, S-01-E24). Inter-domain cần PCE (S-02-E03, S-04-E11); topology multi-domain qua BGP-LS (S-04-E10, S-06-E02), instance-id riêng (S-02-E02, S-06-E04). XRv 9000 là nền tảng SR-PCE khuyến nghị (S-06-E05). NCS 540: output policy SRv6 'Dynamic (pce ...)' và uB6 (S-11-E02, S-11-E03, S-10-E17), AS tới SRv6 policy ODN (S-10-E20), báo cáo SR policy qua BGP-LS cho SRv6 từ 24.1.1 (S-11-E04); kiến trúc sư xác nhận SRv6-TE/ODN trên N540X (INT-01). SR-RC-07 yêu cầu PCE dự phòng."
+    requirement_ids: [FR-14, FR-04, FR-13, FR-15, CON-04]
+    implication: "ODN SRv6 phụ thuộc hoàn toàn SR-PCE: PCE mất thì không tính được đường mới (hành vi policy đã có cần xác minh – R-05) -> dịch vụ cần có đường fallback qua Flex-Algo/Algo 0. Chương SR-PCE trong config guide ASR 9000 ghi SR-PCE hỗ trợ MPLS data plane (S-06-E01), mâu thuẫn bề ngoài với S-04/S-01 -> cần tài liệu SR-PCE/Crosswork đúng phiên bản (R-04, Q-18). NCS 540 không hỗ trợ lập trình candidate path không active với SRv6-TE (S-11-E01). Độ sâu SID khi CSG làm head-end (Max-H-Encap 3 SID trong ví dụ – R-01). Không có chương cấu hình SRv6-TE riêng cho NCS 540 trong sách 24.x (R-06). PCEP phải có reachability tới PCE từ cả 2 domain. Q-29 (độ sâu SID khi CSG làm head-end) và Q-31 (tài liệu SR-PCE/Crosswork cho SRv6 multi-domain, hành vi khi mất cả 2 PCE) chưa trả lời: giữ là câu hỏi xác minh với Cisco và đưa vào danh sách test PoC trước LLD – ODN qua SR-PCE inter-domain, disjoint giữa head-end, mất PCE (Gate 1 Q-30, outline 13.2)."
+    sources: [S-01, S-02, S-04, S-06, S-10, S-11, INT-01, "Gate 1 – state.yaml gate1_answers Q-23", "Gate 1 – state.yaml gate1_answers Q-30"]
+    hld_section: "6.1.7, 7.3, 9, 13.2"
+    status: approved   # Gate 1 2026-12-19, trước đó: proposed
+
+  - id: DD-11
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-10
+    origin: catalog
+    topic: "Route Reflector cho overlay (mức nguyên tắc)"
+    category: PROJECT
+    options_considered: ["RR riêng out-of-path (vd vRR)", "RR trên AGG (in-path)", "RR phân cấp"]
+    decision: "Nguyên tắc: tối thiểu 2 RR cho BGP overlay SRv6 services, đặt ở 2 failure domain khác nhau, mọi PE (CSG, uPE, AGG) peer tới cả 2 RR bằng loopback (reachability liên domain qua summary loopback – DD-05/DD-06). Vị trí RR (in-path trên AGG hay out-of-path) và số AS: quyết định ở lượt thiết kế dịch vụ (Gate 0 Q-16), chờ Q-14."
+    justification: "Gate 0 Q-16: dịch vụ chỉ nêu nguyên tắc. SR-RC-09 yêu cầu RR dự phòng, không chung failure domain. Source Registry chưa có nguồn tier A/B cho thiết kế RR/BGP SRv6 services (RFC 9252 có trong pack nhưng chưa được Agent 1 kiểm chứng/trích) -> needs_evidence."
+    requirement_ids: [FR-09, FR-10, FR-11]
+    implication: "Gate 1: kiến trúc sư chấp nhận ở mức nguyên tắc/TBD, không research thêm ở lượt HLD. Phần TBD: vị trí RR (in-path AGG hay out-of-path vRR), sản phẩm/nền tảng RR, số AS (Q-14), address-family và cấu trúc peering chi tiết, nguồn tier A/B cho BGP SRv6 services (Q-32). Phiên BGP từ CSG tới RR phụ thuộc redistribution loopback qua uPE biên (DD-05). Rủi ro chương 14: R-16 (thiết kế dịch vụ/RR hoãn), R-21 (vị trí RR/AS chưa chốt, chưa có nguồn tier A/B). Thiết kế chi tiết RR chờ pack sp-services-vpn hoặc lượt thiết kế dịch vụ."
+    sources: ["Gate 1 – state.yaml gate1_decisions (DD-11 approve mức tiêu chí/TBD)"]
+    hld_section: "6.1.8"
+    status: approved   # Gate 1 2026-12-19, trước đó: needs_evidence
+
+  - id: DD-12
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-11
+    origin: catalog
+    topic: "MTU transport"
+    category: PROJECT
+    options_considered: ["một MTU lớn thống nhất trên mọi link transport", "MTU theo từng vùng"]
+    decision: "Nguyên tắc: một giá trị MTU thống nhất trên mọi link transport của cả 2 domain, gồm link giữa domain và link uPE biên. Tiêu chí: MTU transport >= MTU dịch vụ lớn nhất + IPv6 header 40 byte + SRH khi có chèn (TI-LFA H-Insert, SRv6-TE nhiều carrier). Giá trị cụ thể: TBD (Q-19). Không dựa vào Path MTU Discovery SRv6 cho dịch vụ L2."
+    justification: "SR-RC-02. Overhead SRH: 6 uSID mỗi carrier, 18 waypoint chỉ 40 byte SRH (S-03-E29). PMTUD SRv6 có trên ASR 9000 từ 24.2.1 (S-03-E27) nhưng không hỗ trợ full-length SID (S-03-E28); trên NCS 540 hỗ trợ F3216 (S-10-E22) nhưng không hỗ trợ L2VPN (S-10-E23) -> MTU phải được thiết kế tĩnh. Không tự đặt giá trị (CON-04, A-10)."
+    requirement_ids: [FR-08, FR-10, CON-04]
+    implication: "Cần MTU dịch vụ lớn nhất và MTU hỗ trợ của interface trên cả 2 platform (Q-19). Thiếu MTU gây drop im lặng cho L2VPN/EVPN."
+    sources: [S-03, S-10]
+    hld_section: "6.1.9"
+    status: approved   # Gate 1 2026-12-19, trước đó: proposed
+
+  - id: DD-13
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-12
+    origin: catalog
+    topic: "Giao tiếp với mạng ngoài phạm vi (VN-2 non-SR)"
+    category: PROJECT
+    options_considered: ["ngoài phạm vi, chỉ ghi điểm handoff", "Inter-AS Option A", "gateway SRv6 <-> MPLS", "định tuyến IP"]
+    decision: "Ngoài phạm vi: HLD chỉ ghi điểm handoff tại AGG1 (link tới PE VN-2 số 1) và AGG2 (link tới PE VN-2 số 2); không thiết kế phương thức interworking. Không quảng bá khối SRv6 locator/loopback/link ra VN-2 trừ khi lượt thiết kế dịch vụ yêu cầu."
+    justification: "Gate 0 Q-02, CON-09, FR-06; không có Internet (CON-11). Không cần bằng chứng vendor cho quyết định phạm vi."
+    requirement_ids: [CON-09, FR-06, CON-11]
+    implication: "Phương thức handoff dịch vụ (Mobile backhaul tới mobile core, L3VPN doanh nghiệp ra ngoài) để lượt sau (A-09 chưa xác nhận – Q-21). Nguyên tắc không quảng bá khối nội bộ liên quan DD-16."
+    sources: []
+    hld_section: "6.1.10, 7.4"
+    status: approved   # Gate 1 2026-12-19, trước đó: proposed
+
+  # =====================================================================
+  # Derived – không có pack (dịch vụ trên SRv6) – Pack Update Proposal NEW:sp-services-vpn
+  # =====================================================================
+  - id: DD-14
+    pack_id: "NEW:sp-services-vpn"
+    catalog_ref: ""
+    origin: derived
+    topic: "Nguyên tắc dịch vụ overlay trên SRv6 (mức nguyên tắc)"
+    category: PROJECT
+    options_considered: ["dịch vụ BGP SRv6 services (L3VPN/EVPN) dùng behavior uSID", "dịch vụ trên SR-MPLS (loại – data plane SRv6)"]
+    decision: "Nguyên tắc: (1) L3VPN (Mobile backhaul, doanh nghiệp) dùng BGP SRv6 services, cấp SID per-VRF – uDT4/uDT6, hoặc uDT46 cho VRF dual-stack; (2) EVPN VPWS dùng uDX2; (3) EVPN ELAN dùng uDT2U/uDT2M; (4) SID dịch vụ cấp từ locator Algo 0 hoặc locator Flex-Algo theo SLA; steering bằng color (Automated Steering tới Flex-Algo hoặc ODN); (5) BGP overlay qua RR (DD-11). Chi tiết (số VRF/EVI, RT/RD, behavior từng dịch vụ, multihoming) để lượt thiết kế dịch vụ."
+    justification: "FR-09, FR-10, FR-11; Gate 0 Q-16 (chỉ nguyên tắc). ASR 9000: uDT4/uDT6 per-VRF (S-03-E22, S-03-E23), End.DT46 từ 7.8.1 (S-03-E24), EVPN VPWS (S-03-E25), EVPN ELAN (S-03-E26). NCS 540: uDT6 per-VRF (S-10-E19), uDX2 (S-10-E18), AS tới SRv6 policy/Flex-Algo (S-10-E20, S-10-E21). Behavior chuẩn: End.DT4/DT6/DX2/DT2M (S-23). Kiến trúc sư xác nhận uDT46/EVPN ELAN trên cả 2 platform (INT-01)."
+    requirement_ids: [FR-09, FR-10, FR-11, FR-14, FR-13]
+    implication: "uDT46 và ELAN trên NCS 540 chỉ có xác nhận internal, tier A chưa nêu rõ (R-07). PMTUD không hỗ trợ L2VPN trên NCS 540 (S-10-E23) -> phụ thuộc DD-12. Cần pack sp-services-vpn và Q-20 trước khi thiết kế chi tiết."
+    sources: [S-03, S-10, S-23, INT-01]
+    hld_section: "6.1.8"
+    status: approved   # Gate 1 2026-12-19, trước đó: proposed
+
+  # =====================================================================
+  # Bổ sung theo catalog SR-DC-07 (BFD) và yêu cầu bảo mật (derived)
+  # =====================================================================
+  - id: DD-15
+    pack_id: sp-core-sr
+    catalog_ref: SR-DC-07
+    origin: catalog
+    topic: "Phát hiện lỗi link (BFD)"
+    category: PROJECT
+    options_considered: ["chỉ dựa vào tín hiệu lỗi vật lý (loss of signal)", "BFD cho IS-IS trên link transport", "BFD chỉ trên link không có phát hiện lỗi vật lý tin cậy"]
+    decision: "Đề xuất BFD cho IS-IS trên các link transport không đảm bảo phát hiện lỗi vật lý trực tiếp (vd link qua thiết bị truyền dẫn trung gian); timer TBD theo mục tiêu hội tụ (Q-15)."
+    justification: "BFD là một option của SR-DC-07; FR-12 cần hội tụ nhanh. Source Registry chưa có nguồn tier A/B cho BFD trên 2 platform tại 24.2.21 -> needs_evidence."
+    requirement_ids: [FR-12]
+    implication: "Gate 1: kiến trúc sư chấp nhận ở mức tiêu chí/TBD, không research thêm ở lượt HLD. Phần TBD: danh sách link cần BFD (phụ thuộc loại truyền dẫn – Q-08), timer/multiplier (phụ thuộc mục tiêu hội tụ – Q-15), BFD cho IS-IS trên link dùng chung 2 instance (UPEB-1 - UPEB-2), nguồn tier A/B cho BFD trên 2 platform @24.2.21 (Q-32). Rủi ro chương 14: R-22 (BFD chưa có nguồn và tham số; phát hiện lỗi chậm trên link qua truyền dẫn trung gian nếu không bật). Có thể đưa BFD vào PoC nếu có dữ liệu truyền dẫn."
+    sources: ["Gate 1 – state.yaml gate1_decisions (DD-15 approve mức tiêu chí/TBD)"]
+    hld_section: "6.1.6, 9"
+    status: approved   # Gate 1 2026-12-19, trước đó: needs_evidence
+
+  - id: DD-16
+    pack_id: sp-core-sr
+    catalog_ref: ""
+    origin: derived
+    topic: "Bảo vệ biên SRv6 và control plane"
+    category: PROJECT
+    options_considered: ["không lọc (dựa vào ULA không định tuyến ra ngoài)", "lọc gói có đích thuộc khối SRv6/loopback tại interface hướng VN-2 + bảo vệ control plane (LPTS/CoPP)", "kết hợp lọc biên + xác thực IS-IS/BGP"]
+    decision: "Nguyên tắc: (1) không quảng bá và lọc gói có đích thuộc khối SRv6 locator/loopback/link tại interface AGG hướng VN-2; (2) bảo vệ control plane và management plane trên mọi node; (3) xác thực IS-IS và BGP – mức độ chờ yêu cầu bảo mật (Q-12)."
+    justification: "Không có pack bảo mật cho SRv6; điểm biên duy nhất ra ngoài là AGG-VN-2 (CON-09), không Internet (CON-11). Lưu ý tier A: một số biến thể NCS 540 không cho SRv6 và IPv6 ACL cùng tồn tại (S-10-E05) – N540X-16Z8Q2C-D không nằm trong danh sách loại trừ. Chưa có nguồn tier A/B cho thiết kế lọc SRv6 biên -> needs_evidence."
+    requirement_ids: [CON-09, CON-11]
+    implication: "Gate 1: kiến trúc sư chấp nhận ở mức nguyên tắc/TBD, không research thêm ở lượt HLD. Phần TBD: chính sách lọc chi tiết (ACL, vị trí áp dụng ngoài AGG), cơ chế bảo vệ control plane (LPTS/CoPP) và giá trị, mức xác thực IS-IS/BGP (Q-12), nguồn tier A/B cho lọc SRv6 biên (Q-32), kiểm tra SRv6 + IPv6 ACL cùng tồn tại trên N540X-16Z8Q2C-D (S-10-E05 – chỉ suy ra từ việc PID không nằm trong danh sách loại trừ). Rủi ro chương 14: R-23. Liên quan MGMT-RC-05."
+    sources: [S-10, "Gate 1 – state.yaml gate1_decisions (DD-16 approve mức tiêu chí/TBD)"]
+    hld_section: "8"
+    status: approved   # Gate 1 2026-12-19, trước đó: needs_evidence
+
+  # =====================================================================
+  # common-mgmt-ops (chương 11) – thiếu dữ liệu Q-09/Q-10/Q-11; Source Registry chưa trích nguồn pack
+  # =====================================================================
+  - id: DD-17
+    pack_id: common-mgmt-ops
+    catalog_ref: MGMT-DC-01
+    origin: catalog
+    topic: "Mô hình mạng quản trị"
+    category: PROJECT
+    options_considered: ["OOB vật lý riêng", "In-band trong management VRF", "Kết hợp OOB + in-band"]
+    decision: "Chưa chốt. Tiêu chí: có cần truy cập khi data plane lỗi (MGMT-RC-01), có mạng OOB sẵn ở site AGG/uPE/CSG không, chi phí cáp tại cell-site. Hướng tạm: OOB tại site AGG/uPE nếu có sẵn; CSG in-band qua management VRF trên SRv6 kèm ghi rủi ro – chờ Q-09."
+    justification: "Gate 0: câu Medium để TBD/nêu tiêu chí. Không có dữ liệu (Q-09) và Source Registry chưa trích nguồn cho mục này."
+    requirement_ids: [CON-05]
+    implication: "Gate 1: kiến trúc sư chấp nhận ở mức tiêu chí/TBD, không research thêm ở lượt HLD. Phần TBD: chọn OOB/in-band/kết hợp theo từng loại site, hạ tầng OOB hiện có (Q-09), management VRF và cách truyền trên SRv6. Khối địa chỉ quản trị dự phòng trong DD-06. Rủi ro chương 14: R-20 (nếu CSG chỉ in-band thì mất quản trị khi ring cell-site bị cô lập)."
+    sources: ["Gate 1 – state.yaml gate1_decisions (DD-17 approve mức tiêu chí/TBD)"]
+    hld_section: "11.1"
+    status: approved   # Gate 1 2026-12-19, trước đó: needs_evidence
+
+  - id: DD-18
+    pack_id: common-mgmt-ops
+    catalog_ref: MGMT-DC-02
+    origin: catalog
+    topic: "AAA cho thiết bị"
+    category: PROJECT
+    options_considered: ["TACACS+", "RADIUS", "Local + fallback"]
+    decision: "Chưa chốt. Tiêu chí: hệ thống AAA hiện có của VNPT, nhu cầu command authorization/accounting; luôn có tài khoản local fallback và 2 máy chủ AAA (MGMT-RC-02) – chờ Q-09."
+    justification: "Không có dữ liệu (Q-09). Nguồn pack rfc-tacacs (RFC 8907) chưa có trong Source Registry."
+    requirement_ids: [CON-05]
+    implication: "Gate 1: kiến trúc sư chấp nhận ở mức tiêu chí/TBD, không research thêm ở lượt HLD. Phần TBD: giao thức (TACACS+/RADIUS), máy chủ AAA và vị trí, mức command authorization/accounting (Q-09). Phụ thuộc mô hình quản trị (DD-17). Rủi ro chương 14: R-24 (AAA chưa chốt; truy cập thiết bị phụ thuộc reachability tới máy chủ AAA qua mạng quản trị chưa thiết kế)."
+    sources: ["Gate 1 – state.yaml gate1_decisions (DD-18 approve mức tiêu chí/TBD)"]
+    hld_section: "11.2"
+    status: approved   # Gate 1 2026-12-19, trước đó: needs_evidence
+
+  - id: DD-19
+    pack_id: common-mgmt-ops
+    catalog_ref: MGMT-DC-03
+    origin: catalog
+    topic: "Đồng bộ thời gian"
+    category: PROJECT
+    options_considered: ["NTP phân cấp", "PTP", "NTP + PTP"]
+    decision: "PTP/SyncE ngoài phạm vi HLD (CON-10). Đồng hồ thiết bị (log, telemetry) dùng NTP với tối thiểu 2 nguồn độc lập (MGMT-RC-03); máy chủ NTP – chờ Q-09."
+    justification: "Gate 0 Q-07 (timing ngoài phạm vi). Không có dữ liệu NTP (Q-09); nguồn pack rfc-ntpv4 chưa có trong Source Registry."
+    requirement_ids: [CON-10]
+    implication: "Gate 1: kiến trúc sư chấp nhận ở mức tiêu chí/TBD, không research thêm ở lượt HLD. Phần TBD: máy chủ NTP và phân cấp (Q-09), xác thực NTP. Phần PTP/SyncE cho cell-site không được thiết kế; nếu mạng di động cần phase sync phải có lượt/pack riêng (sp-mobile-transport). Rủi ro chương 14: R-25 (NTP chưa chốt ảnh hưởng tương quan log/telemetry; timing di động ngoài phạm vi)."
+    sources: ["Gate 1 – state.yaml gate1_decisions (DD-19 approve mức tiêu chí/TBD)"]
+    hld_section: "11.3"
+    status: approved   # Gate 1 2026-12-19, trước đó: needs_evidence
+
+  - id: DD-20
+    pack_id: common-mgmt-ops
+    catalog_ref: MGMT-DC-04
+    origin: catalog
+    topic: "Giám sát và logging"
+    category: PROJECT
+    options_considered: ["SNMP + syslog", "Streaming telemetry + syslog", "Kết hợp"]
+    decision: "Chưa chốt. Tiêu chí: NMS/OSS hiện có, độ phân giải dữ liệu, nhu cầu giám sát SRv6 (delay Flex-Algo, trạng thái SR policy qua Crosswork nếu dùng) – chờ Q-10."
+    justification: "Không có dữ liệu (Q-10); nguồn pack rfc-syslog chưa có trong Source Registry."
+    requirement_ids: [CON-05, FR-14]
+    implication: "Gate 1: kiến trúc sư chấp nhận ở mức tiêu chí/TBD, không research thêm ở lượt HLD. Phần TBD: SNMP/telemetry/syslog, collector và NMS/OSS (Q-10), danh mục KPI SRv6 (delay Flex-Algo, trạng thái SR policy, UPA, adjacency 2 instance). Nếu dùng Crosswork cho SR-PCE thì giám sát SR policy có thể gộp (phụ thuộc Q-18). Rủi ro chương 14: R-26 (thiếu giám sát đặc thù SRv6 làm chậm phát hiện lỗi redistribution/UPA)."
+    sources: ["Gate 1 – state.yaml gate1_decisions (DD-20 approve mức tiêu chí/TBD)"]
+    hld_section: "11.4"
+    status: approved   # Gate 1 2026-12-19, trước đó: needs_evidence
+
+  - id: DD-21
+    pack_id: common-mgmt-ops
+    catalog_ref: MGMT-DC-05
+    origin: catalog
+    topic: "Tự động hóa cấu hình"
+    category: PROJECT
+    options_considered: ["Thủ công + template", "Ansible/script", "Controller/NetDevOps pipeline"]
+    decision: "Chưa chốt. Tiêu chí: kỹ năng đội vận hành, công cụ hiện có, API NETCONF/YANG của IOS XR – chờ Q-11."
+    justification: "Không có dữ liệu (Q-11, Low); nguồn pack rfc-netconf chưa có trong Source Registry."
+    requirement_ids: [CON-05]
+    implication: "Gate 1: kiến trúc sư chấp nhận ở mức tiêu chí/TBD, không research thêm ở lượt HLD. Phần TBD: công cụ/mức tự động hóa, quy trình template (Q-11). Không chặn thiết kế transport. Rủi ro chương 14: R-27 (cấu hình thủ công route-policy/prefix-set redistribution 2 chiều tại 2 uPE biên dễ sai, liên quan R-12)."
+    sources: ["Gate 1 – state.yaml gate1_decisions (DD-21 approve mức tiêu chí/TBD)"]
+    hld_section: "11.5"
+    status: approved   # Gate 1 2026-12-19, trước đó: needs_evidence
+
+traceability:
+  - {requirement_id: FR-01, priority: Must, hld_sections: ["2", "5", "6.1"], decisions: [DD-01, DD-02, DD-03, DD-05]}
+  - {requirement_id: FR-02, priority: Must, hld_sections: ["5.1", "5.2", "6.1.1", "6.1.2"], decisions: [DD-03, DD-04]}
+  - {requirement_id: FR-03, priority: Must, hld_sections: ["6.1.2"], decisions: [DD-03]}
+  - {requirement_id: FR-04, priority: Must, hld_sections: ["5.2", "6.1.5", "7.1", "13.2"], decisions: [DD-05, DD-03, DD-06, DD-08, DD-10]}
+  - {requirement_id: FR-05, priority: Must, hld_sections: ["6.1.4"], decisions: [DD-06, DD-02]}
+  - {requirement_id: FR-06, priority: Should, hld_sections: ["5.2", "6.1.10", "7.4"], decisions: [DD-13]}
+  - {requirement_id: FR-07, priority: Must, hld_sections: ["5.1", "6.1.1", "6.1.3"], decisions: [DD-01, DD-04, DD-05]}
+  - {requirement_id: FR-08, priority: Must, hld_sections: ["6.1.3", "6.1.4"], decisions: [DD-01, DD-02, DD-06, DD-12]}
+  - {requirement_id: FR-09, priority: Must, hld_sections: ["6.1.8", "7"], decisions: [DD-14, DD-11]}
+  - {requirement_id: FR-10, priority: Must, hld_sections: ["6.1.8", "6.1.9", "7"], decisions: [DD-14, DD-11, DD-12]}
+  - {requirement_id: FR-11, priority: Must, hld_sections: ["6.1.8", "7"], decisions: [DD-14, DD-11]}
+  - {requirement_id: FR-12, priority: Must, hld_sections: ["6.1.6", "9", "13.2"], decisions: [DD-07, DD-15, DD-05, DD-04]}
+  - {requirement_id: FR-13, priority: Must, hld_sections: ["6.1.7", "7.2", "13.2"], decisions: [DD-08, DD-09, DD-06]}
+  - {requirement_id: FR-14, priority: Must, hld_sections: ["6.1.7", "7.3", "13.2"], decisions: [DD-10, DD-14]}
+  - {requirement_id: FR-15, priority: Must, hld_sections: ["6.1.2", "6.1.5"], decisions: [DD-03, DD-05, DD-10]}
+  - {requirement_id: FR-16, priority: Must, hld_sections: ["5.1", "6.1.1", "12"], decisions: [DD-04, DD-03, DD-06, DD-07]}
+  - {requirement_id: CON-01, priority: Must, hld_sections: ["6.1.1"], decisions: [DD-01]}
+  - {requirement_id: CON-02, priority: Must, hld_sections: ["6.1.1"], decisions: [DD-01]}
+  - {requirement_id: CON-03, priority: Must, hld_sections: ["6.1.5", "15"], decisions: [DD-05]}
+  - {requirement_id: CON-04, priority: Must, hld_sections: ["3", "14"], decisions: [DD-07, DD-10, DD-12], note: "Ràng buộc quy trình: các giá trị chưa có để TBD và đưa vào open_questions; map tới các decision có giá trị TBD."}
+  - {requirement_id: CON-05, priority: Must, hld_sections: ["1", "15"], decisions: [], note: "Ràng buộc loại tài liệu (HLD) – không có decision kỹ thuật tương ứng; được đáp ứng bởi việc giữ mọi nội dung ở mức HLD (địa chỉ từng node, cấu hình để LLD). Báo cáo là chưa map decision."}
+  - {requirement_id: CON-06, priority: Must, hld_sections: ["6.1.1", "12"], decisions: [DD-01, DD-02]}
+  - {requirement_id: CON-07, priority: Must, hld_sections: ["6.1.1", "12"], decisions: [DD-01, DD-02]}
+  - {requirement_id: CON-08, priority: Must, hld_sections: ["6.1.1", "6.1.3"], decisions: [DD-01, DD-02]}
+  - {requirement_id: CON-09, priority: Must, hld_sections: ["6.1.10", "7.4", "8"], decisions: [DD-13, DD-16]}
+  - {requirement_id: CON-10, priority: Must, hld_sections: ["3", "11.3"], decisions: [DD-19]}
+  - {requirement_id: CON-11, priority: Must, hld_sections: ["3", "6.1.10", "8"], decisions: [DD-13, DD-16]}
+  - {requirement_id: CON-12, priority: Must, hld_sections: ["6.1.4"], decisions: [DD-06]}

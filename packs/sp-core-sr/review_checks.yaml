@@ -1,0 +1,11 @@
+checks:
+  - {id: SR-RC-01, check: "Mọi feature SR/SRv6 dùng trong thiết kế được xác nhận hỗ trợ trên đúng platform, line card/ASIC và phiên bản phần mềm", severity_if_fail: Critical, applies_to: [HLD, LLD], sources: ["sources.yaml#cisco-feature-navigator", "sources.yaml#cisco-xr-release-notes"]}
+  - {id: SR-RC-02, check: "MTU transport đủ cho overhead SRv6 (IPv6 header + SRH khi có) cộng MTU dịch vụ lớn nhất, trên mọi link kể cả link giữa domain", severity_if_fail: Critical, applies_to: [HLD, LLD], sources: ["sources.yaml#rfc8754"]}
+  - {id: SR-RC-03, check: "Locator được quy hoạch phân cấp, summarize được tại node border; không trùng lặp giữa domain và giữa Flex-Algo", severity_if_fail: Major, applies_to: [HLD, LLD], sources: ["sources.yaml#cisco-xr-srv6-config-guide"]}
+  - {id: SR-RC-04, check: "Cơ chế kết nối giữa domain có dẫn chiếu tài liệu chính thức của vendor; hành vi khi lỗi node border được mô tả", severity_if_fail: Major, applies_to: [HLD], sources: ["sources.yaml#cisco-converged-sdn-transport"]}
+  - {id: SR-RC-05, check: "TI-LFA bật trên mọi interface transport; topology ring có backup path hợp lệ; nêu rõ link/node/SRLG protection", severity_if_fail: Major, applies_to: [HLD, LLD], sources: ["sources.yaml#cisco-xr-sr-config-guide"]}
+  - {id: SR-RC-06, check: "Flex-Algo: định nghĩa (metric, affinity) nhất quán trên mọi node tham gia; có locator riêng; có đo delay nếu dùng metric delay", severity_if_fail: Major, applies_to: [HLD, LLD], sources: ["sources.yaml#rfc9350"]}
+  - {id: SR-RC-07, check: "SR-TE inter-domain dùng PCE (headend không thấy topology domain khác); PCE có dự phòng", severity_if_fail: Major, applies_to: [HLD, LLD], sources: ["sources.yaml#rfc9256"]}
+  - {id: SR-RC-08, check: "Node border không là single point of failure: tối thiểu 2 node border cho mỗi cặp domain", severity_if_fail: Major, applies_to: [HLD], sources: []}
+  - {id: SR-RC-09, check: "Route Reflector có dự phòng và không nằm trên một failure domain duy nhất", severity_if_fail: Major, applies_to: [HLD, LLD], sources: ["sources.yaml#rfc9252"]}
+  - {id: SR-RC-10, check: "Số locator, SID, prefix IGP, SR policy nằm trong giới hạn scale đã công bố của platform nhỏ nhất (thường là access/cell-site)", severity_if_fail: Major, applies_to: [HLD, LLD], sources: ["sources.yaml#cisco-xr-release-notes"]}

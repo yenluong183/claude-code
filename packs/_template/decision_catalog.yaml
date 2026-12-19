@@ -1,0 +1,9 @@
+# Agent 2 – quyết định thiết kế điển hình của domain
+decisions:
+  - id: ""            # <PACK>-DC-01
+    topic: ""
+    options: []
+    criteria: []
+    related_requirements: []   # category: scale | availability | ...
+    default_hint: ""
+    sources: []                # sources.yaml#<key>

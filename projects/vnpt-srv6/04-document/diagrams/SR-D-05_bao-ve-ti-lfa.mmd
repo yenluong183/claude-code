@@ -1,0 +1,57 @@
+%% SR-D-05 – Bảo vệ khi lỗi, TI-LFA link protection (logical) – HLD v0.1, section 6.1.6 / 9
+%% Nguồn: DD-07 (Gate 1 Q-22, Q-23, Q-26), DD-04, DD-05.
+%% Minh họa giả định metric đồng nhất trên ring; metric thực tế chốt ở LLD. Đường nét đứt = backup (post-convergence).
+flowchart LR
+  subgraph A["(a) Ring trong AGG-ACC – lỗi link UPE-1 - UPE-2"]
+    a_AGG1["AGG-1"]
+    a_AGG2["AGG-2"]
+    a_UPE1["UPE-1 (PLR)"]
+    a_UPE2["UPE-2"]
+    a_UPE3["UPE-3"]
+    a_UPE1 ==>|"primary – link lỗi X"| a_UPE2
+    a_UPE2 --- a_UPE3
+    a_UPE1 -.->|"backup 1"| a_AGG1
+    a_AGG1 -.->|"backup 2: qua link AGG-1 - AGG-2"| a_AGG2
+    a_AGG2 -.->|"backup 3"| a_UPE3
+    a_UPE3 -.->|"backup 4"| a_UPE2
+    a_N["Ca node UPE-2 lỗi, đích UPE-3:<br/>backup UPE-1 - AGG-1 - AGG-2 - UPE-3 cũng tránh UPE-2.<br/>Node protection chính thức cần tiebreaker – chưa chốt (Q-15)."]
+  end
+
+  subgraph B["(b) Ring CELL-SITE – lỗi link UPEB-1 - CSG-1"]
+    b_UPEB1["UPEB-1"]
+    b_UPEB2["UPEB-2"]
+    b_CSG1["CSG-1 (PLR)"]
+    b_CSG2["CSG-2"]
+    b_CSG1 ==>|"primary – link lỗi X"| b_UPEB1
+    b_CSG1 -.->|"backup 1"| b_CSG2
+    b_CSG2 -.->|"backup 2"| b_UPEB2
+    b_UPEB2 -.->|"backup 3: qua link UPEB-1 - UPEB-2 (CELL-SITE)"| b_UPEB1
+    b_N["Ca node CSG-1 lỗi, UPEB-1 tới CSG-2:<br/>backup UPEB-1 - UPEB-2 - CSG-2.<br/>Repair list trên CSG phụ thuộc độ sâu SID (R-01, Q-29)."]
+  end
+
+  subgraph C["(c) Lỗi link AGG-1 - AGG-2"]
+    c_AGG1["AGG-1 (PLR)"]
+    c_AGG2["AGG-2"]
+    c_UPE1["UPE-1"]
+    c_UPE2["UPE-2"]
+    c_UPE3["UPE-3"]
+    c_AGG1 ==>|"primary – link lỗi X"| c_AGG2
+    c_AGG1 -.->|"backup: ring trong (ví dụ)"| c_UPE1
+    c_UPE1 -.-> c_UPE2
+    c_UPE2 -.-> c_UPE3
+    c_UPE3 -.-> c_AGG2
+    c_N["2 ring AGG-ACC vẫn liên thông qua nhau; đường backup dài hơn.<br/>Nếu đi chung cáp/duct với link khác: khai báo SRLG (Q-15)."]
+  end
+
+  R14["Plane Flex-Algo 129/130: topology mỗi plane bị cắt,<br/>có thể không có backup TI-LFA trong plane – chấp nhận (R-14, Gate 1 Q-23)"]
+
+  classDef agg fill:#7b3a10,color:#fff,stroke:#333;
+  classDef upe fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef upeb fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef note fill:#fffbe6,color:#333,stroke:#c9a800;
+  class a_AGG1,a_AGG2,c_AGG1,c_AGG2 agg;
+  class a_UPE1,a_UPE2,a_UPE3,c_UPE1,c_UPE2,c_UPE3 upe;
+  class b_UPEB1,b_UPEB2 upeb;
+  class b_CSG1,b_CSG2 csg;
+  class a_N,b_N,c_N,R14 note;

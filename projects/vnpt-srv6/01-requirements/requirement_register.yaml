@@ -1,0 +1,151 @@
+# Requirement Register – vnpt-srv6
+# Lượt 1 (Agent 0, 2026-12-19): FR-01..FR-07, CON-01..CON-05 từ input gốc.
+# Lượt 2 (Agent 0, 2026-12-19, sau Gate 0): bổ sung FR-08..FR-16, CON-06..CON-12 theo state.yaml gate0_answers.
+# Nguồn: 00-input/yeu-cau-kien-truc-su.md (YC), 00-input/Topology.jpg (TOPO), state.yaml (architect_notes, gate0_answers)
+# Ghi chú: input và câu trả lời Gate 0 chưa nêu yêu cầu phi chức năng định lượng (thời gian hội tụ, SLA, băng thông)
+#          -> chưa có NFR; các giá trị này được hỏi trong open_questions (Q-15, Q-08), không tự đặt.
+requirements:
+  # ---------------- Từ input gốc (lượt 1) ----------------
+  - id: FR-01
+    text: "Thiết kế HLD mạng SRv6 cho VNPT."
+    priority: Must
+    source_ref: "YC dòng 5"
+    category: scope
+  - id: FR-02
+    text: "Mô hình mạng gồm 2 domain: Cisco Aggregation & Access và Cisco Cell-Site Router (theo Topology.jpg)."
+    priority: Must
+    source_ref: "YC dòng 6; TOPO (2 vùng 'Cisco Aggregation & Access' và 'Cisco Cell-Site Gateway/Router')"
+    category: scope
+  - id: FR-03
+    text: "IGP sử dụng IS-IS."
+    priority: Must
+    source_ref: "YC dòng 9"
+    category: scope
+  - id: FR-04
+    text: "Đưa ra giải pháp kết nối giữa 2 domain (Aggregation & Access và Cell-Site Router)."
+    priority: Must
+    source_ref: "YC dòng 10"
+    category: integration
+  - id: FR-05
+    text: "Thiết kế quy hoạch dải IP (IP range) cho mạng; IP plan do thiết kế đề xuất."
+    priority: Must
+    source_ref: "YC dòng 11; state.yaml architect_notes"
+    category: scope
+  - id: FR-06
+    # Cập nhật lượt 2: theo Q-02, VN-2 ngoài phạm vi, chỉ ghi điểm handoff tại AGG (xem CON-09).
+    text: "Hai node AGG của domain Aggregation & Access kết nối tới hai PE thuộc mạng VN-2 (non-SR), mỗi AGG một PE. HLD chỉ ghi điểm handoff tại AGG (CON-09)."
+    priority: Should
+    source_ref: "TOPO (VN-2 (non-SR) với 2 PE nối 2 AGG); Gate 0 – state.yaml gate0_answers Q-02"
+    category: integration
+  - id: FR-07
+    text: "Hai domain đều được đánh dấu chạy Segment Routing (SR); domain Cell-Site gồm các CSG và các uPE biên của domain Aggregation & Access."
+    priority: Must
+    source_ref: "TOPO (nhãn 'SEGMENT ROUTING (SR)' ở cả 2 domain)"
+    category: scope
+  - id: CON-01
+    text: "Domain Aggregation & Access dùng router Cisco ASR9K chạy IOS-XR 24.2.21 (chi tiết model: CON-06, CON-08)."
+    priority: Must
+    source_ref: "YC dòng 7"
+    category: vendor
+  - id: CON-02
+    text: "Domain Cell-Site Router dùng router Cisco NCS540 chạy IOS-XR 24.2.21 (chi tiết model: CON-07, CON-08)."
+    priority: Must
+    source_ref: "YC dòng 8"
+    category: vendor
+  - id: CON-03
+    text: "Giải pháp kết nối giữa 2 domain phải lấy từ tài liệu official của Cisco."
+    priority: Must
+    source_ref: "YC dòng 10; state.yaml architect_notes"
+    category: integration
+  - id: CON-04
+    text: "Thông tin chưa rõ phải hỏi lại kiến trúc sư, không tự ra quyết định."
+    priority: Must
+    source_ref: "YC dòng 12; state.yaml architect_notes"
+    category: operations
+  - id: CON-05
+    text: "Loại tài liệu đầu ra là HLD."
+    priority: Must
+    source_ref: "state.yaml (phase: HLD, document: HLD); YC dòng 5"
+    category: scope
+
+  # ---------------- Bổ sung sau Gate 0 (lượt 2) ----------------
+  - id: FR-08
+    text: "Mạng là greenfield, data plane SRv6 uSID (micro-SID)."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-01"
+    category: scope
+  - id: FR-09
+    text: "Truyền tải dịch vụ Mobile backhaul qua L3VPN."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-03"
+    category: scope
+  - id: FR-10
+    text: "Truyền tải dịch vụ L2VPN/EVPN."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-03"
+    category: scope
+  - id: FR-11
+    text: "Truyền tải dịch vụ L3VPN cho khách hàng doanh nghiệp."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-03"
+    category: scope
+  - id: FR-12
+    text: "Bảo vệ hội tụ nhanh bằng IGP (IS-IS) + TI-LFA."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-06"
+    category: availability
+  - id: FR-13
+    text: "Sử dụng Flex-Algo cho đường low-latency và đường disjoint."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-06"
+    category: performance
+  - id: FR-14
+    text: "Sử dụng SR-TE On-Demand Next-hop (ODN) với SR-PCE/Crosswork."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-06"
+    category: integration
+  - id: FR-15
+    text: "Hai domain là hai miền IS-IS riêng biệt, cần giải pháp liên domain; 2 uPE biên là node border thuộc cả 2 domain."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers A-06, A-03"
+    category: scope
+  - id: FR-16
+    text: "Thiết kế theo mô hình đại diện trong sơ đồ: 2 AGG, 7 uPE (trong đó 2 uPE biên), 2 CSG; domain Aggregation & Access gồm 2 ring dùng chung 2 AGG; ring CSG khép tại 2 uPE biên."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-05/A-01, A-02, A-03"
+    category: scale
+  - id: CON-06
+    text: "Mọi AGG và uPE là Cisco ASR 9010 với line card Lightspeed-Plus (thế hệ 5)."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-04, A-04"
+    category: vendor
+  - id: CON-07
+    text: "Mọi CSG là Cisco N540X-16Z8Q2C-D."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-04, A-04"
+    category: vendor
+  - id: CON-08
+    text: "Phần mềm IOS-XR 24.2.21 cố định cho cả ASR 9010 và N540X-16Z8Q2C-D (không đổi release)."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-04"
+    category: vendor
+  - id: CON-09
+    text: "Mạng VN-2 (non-SR) ngoài phạm vi; HLD chỉ ghi điểm handoff tại AGG."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-02"
+    category: scope
+  - id: CON-10
+    text: "Timing (PTP/SyncE) ngoài phạm vi HLD."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-07"
+    category: scope
+  - id: CON-11
+    text: "Không có dịch vụ Internet trên mạng."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers Q-03"
+    category: scope
+  - id: CON-12
+    text: "IP plan do thiết kế tự đề xuất, dùng khối IPv6 ULA làm ví dụ."
+    priority: Must
+    source_ref: "Gate 0 – state.yaml gate0_answers A-08"
+    category: scope

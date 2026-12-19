@@ -1,0 +1,38 @@
+%% HLD-D-00 – Tổng quan kiến trúc (rút gọn từ SR-D-01) – HLD v0.1, section 2
+%% Nguồn: DD-01, DD-03, DD-04, DD-05, DD-10, DD-11, DD-13. Tên node là nhãn tạm.
+flowchart LR
+  subgraph EXT["VN-2 (non-SR) – ngoài phạm vi, chỉ handoff [DD-13]"]
+    VPE["2 x PE VN-2"]
+  end
+  subgraph AA["Instance IS-IS AGG-ACC – ASR 9010 LC gen 5, IOS-XR 24.2.21"]
+    AGG["2 x AGG<br/>(AGG-1, AGG-2 + link AGG-1 - AGG-2)"]
+    UPE["5 x uPE<br/>2 ring dùng chung cặp AGG"]
+  end
+  UPEB["2 x uPE biên (UPEB-1, UPEB-2)<br/>chạy cả 2 instance<br/>summary + redistribute + UPA [DD-05]"]
+  subgraph CS["Instance IS-IS CELL-SITE – N540X-16Z8Q2C-D, IOS-XR 24.2.21"]
+    CSG["2 x CSG<br/>ring khép qua UPEB-1 - UPEB-2"]
+  end
+  subgraph CP["Control plane (vị trí TBD)"]
+    PCE["2 x SR-PCE (Q-18) [DD-10]"]
+    RR["RR >= 2 (TBD) [DD-11]"]
+  end
+  VPE ---|"handoff"| AGG
+  AGG --- UPE
+  UPE --- UPEB
+  UPEB --- CSG
+  PCE -.-|"BGP-LS / PCEP"| AGG
+  PCE -.-|"BGP-LS / PCEP"| UPEB
+  RR -.-|"BGP overlay SRv6 services"| UPE
+
+  classDef agg fill:#7b3a10,color:#fff,stroke:#333;
+  classDef upe fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef upeb fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef ext fill:#f3d1ee,color:#7a1f6e,stroke:#7a1f6e;
+  classDef cp fill:#eeeeee,color:#333,stroke:#666,stroke-dasharray: 4 3;
+  class AGG agg;
+  class UPE upe;
+  class UPEB upeb;
+  class CSG csg;
+  class VPE ext;
+  class PCE,RR cp;

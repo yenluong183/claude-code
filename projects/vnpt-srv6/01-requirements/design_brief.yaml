@@ -1,0 +1,226 @@
+# Design Brief – vnpt-srv6
+# Lượt 1 (Agent 0, 2026-12-19): bản đầu.
+# Lượt 2 (Agent 0, 2026-12-19, sau Gate 0): cập nhật theo state.yaml gate0_answers; thêm pack sp-core-sr v0.1 (đã duyệt).
+design_brief:
+  project:
+    name: "VNPT SRv6 – Aggregation & Access + Cell-Site Router"
+    type: greenfield          # Gate 0 Q-01
+    document: HLD
+    timeline: "chưa có trong input – Q-13 (Low)"
+
+  objectives:
+    - "Thiết kế HLD mạng SRv6 uSID greenfield cho VNPT (FR-01, FR-08)."
+    - "Thiết kế giải pháp kết nối giữa 2 miền IS-IS: Aggregation & Access (ASR 9010) và Cell-Site Router (N540X-16Z8Q2C-D), giải pháp lấy từ tài liệu official của Cisco (FR-04, FR-15, CON-03)."
+    - "Transport cho dịch vụ Mobile backhaul L3VPN, L2VPN/EVPN và L3VPN doanh nghiệp (FR-09, FR-10, FR-11)."
+    - "Hội tụ nhanh và kỹ thuật lưu lượng: IS-IS + TI-LFA, Flex-Algo (low-latency/disjoint), SR-TE ODN qua SR-PCE/Crosswork (FR-12, FR-13, FR-14)."
+    - "Quy hoạch dải IP, dùng khối IPv6 ULA làm ví dụ (FR-05, CON-12)."
+
+  scope:
+    in:
+      - "Domain Cisco Aggregation & Access: 2 AGG + 7 uPE (2 uPE biên), ASR 9010 Lightspeed-Plus, IOS-XR 24.2.21 (FR-02, FR-16, CON-06, CON-08)."
+      - "Domain Cisco Cell-Site Router: 2 CSG N540X-16Z8Q2C-D, IOS-XR 24.2.21; ring CSG khép tại 2 uPE biên (FR-02, FR-16, CON-07, CON-08)."
+      - "Data plane SRv6 uSID, greenfield (FR-08)."
+      - "IGP IS-IS – 2 miền riêng biệt, uPE biên là node border thuộc cả 2 miền (FR-03, FR-15)."
+      - "Giải pháp kết nối liên domain theo tài liệu official Cisco (FR-04, CON-03) – chưa chọn giải pháp, thuộc bước thiết kế."
+      - "TI-LFA, Flex-Algo (low-latency/disjoint), SR-TE ODN với SR-PCE/Crosswork (FR-12, FR-13, FR-14)."
+      - "Transport cho dịch vụ Mobile backhaul L3VPN, L2VPN/EVPN, L3VPN doanh nghiệp (FR-09, FR-10, FR-11) – phần thiết kế dịch vụ chưa có pack (xem pack_missing, Q-16)."
+      - "Quy hoạch IP (IPv6 ULA làm ví dụ) (FR-05, CON-12)."
+      - "Quản trị và vận hành chung (pack common-mgmt-ops) – mức chi tiết tùy câu trả lời Medium (Q-09, Q-10, Q-11)."
+    out:
+      - "Mạng VN-2 (non-SR) và các PE của VN-2: ngoài phạm vi; HLD chỉ ghi điểm handoff tại AGG, không thiết kế phương thức interworking (CON-09, FR-06)."
+      - "Timing PTP/SyncE (CON-10)."
+      - "Dịch vụ Internet / global routing table – không có (CON-11)."
+      - "Migration – không áp dụng (greenfield, FR-08)."
+      - "Core/IP backbone phía trên AGG, mobile core, OSS/BSS – không có trong input (chưa xác nhận, xem A-09)."
+
+  selected_packs:
+    - pack_id: sp-core-sr
+      pack_version: "0.1"
+      reason: "Domain chính của dự án: SRv6 uSID, IS-IS 2 miền, kết nối liên domain, TI-LFA, Flex-Algo, SR-TE ODN/SR-PCE, cấu trúc aggregation/access ring/cell-site. Khớp detect_keywords (srv6, usid, is-is, ti-lfa, flex-algo, odn, sr-pce, aggregation, multi-domain, csg, cell-site). Kiến trúc sư đã duyệt v0.1 (Gate 0 PACK-APPROVAL). Dịch vụ VPN và timing nằm trong out_of_scope của pack – khớp với pack_missing và CON-10."
+      requirement_ids: [FR-01, FR-02, FR-03, FR-04, FR-05, FR-07, FR-08, FR-12, FR-13, FR-14, FR-15, FR-16, CON-01, CON-02, CON-03, CON-06, CON-07, CON-08, CON-12]
+      confidence: High
+    - pack_id: common-mgmt-ops
+      pack_version: "0.1"
+      reason: "Pack luôn được chọn (always_load: true). HLD cần phần quản trị (OOB, AAA, NTP, telemetry, tự động hóa). Timing PTP/SyncE đã loại khỏi phạm vi (CON-10); thông tin quản trị khác chưa có (Q-09, Q-10, Q-11)."
+      requirement_ids: [CON-05, CON-10, FR-14]
+      confidence: High
+
+  pack_missing:
+    - domain: "Overlay services trên SRv6 – L3VPN (Mobile backhaul, doanh nghiệp), L2VPN/EVPN (BGP SRv6 services, RR, cấp phát SID dịch vụ) – pack dự kiến sp-services-vpn (đã có trong related_packs của sp-core-sr nhưng chưa tồn tại trong packs/)"
+      reason: "FR-09, FR-10, FR-11 yêu cầu dịch vụ trên SRv6; sp-core-sr ghi rõ dịch vụ VPN là out_of_scope. Chưa có pack nào bao phủ."
+      requirement_ids: [FR-09, FR-10, FR-11, FR-14]
+    # Đã đóng so với lượt 1:
+    #  - "SP Transport – Segment Routing" -> nay do sp-core-sr bao phủ.
+    #  - "IP addressing plan SRv6" -> sp-core-sr có SR-IQ-05/SR-DC-06; kiến trúc sư cho phép ULA làm ví dụ (A-08).
+    #  - Interworking SRv6 <-> non-SR với VN-2 -> không cần, VN-2 ngoài phạm vi (CON-09).
+
+  platform:
+    - {vendor: Cisco, family: "ASR 9000 – ASR 9010, line card Lightspeed-Plus (5th gen)", software_version: "IOS-XR 24.2.21 (cố định)", role: "AGG, uPE (gồm 2 uPE biên – node border 2 miền) – domain Aggregation & Access"}
+    - {vendor: Cisco, family: "NCS 540 – N540X-16Z8Q2C-D", software_version: "IOS-XR 24.2.21 (cố định)", role: "CSG – domain Cell-Site Router"}
+    - {vendor: "chưa rõ", family: "SR-PCE / Crosswork", software_version: "chưa rõ", role: "Controller/PCE cho SR-TE ODN (FR-14) – hiện trạng/hình thức triển khai chưa rõ, xem Q-18"}
+    - {vendor: "ngoài phạm vi", family: "ngoài phạm vi", software_version: "ngoài phạm vi", role: "PE của VN-2 (non-SR) – chỉ ghi điểm handoff (CON-09)"}
+
+  scale:
+    now:
+      source: "Mô hình đại diện theo Topology.jpg – kiến trúc sư xác nhận thiết kế đúng theo mô hình này (Gate 0 Q-05/A-01)"
+      agg: 2
+      upe: 7
+      upe_border_to_cell_site: 2
+      csg: 2
+      vn2_pe: "2 (ngoài phạm vi, chỉ điểm handoff)"
+      links_agg_to_vn2_pe: 2
+      rings_aggregation_access: "2 ring dùng chung 2 AGG – vòng trong: AGG-uPE-uPE-uPE-AGG; vòng ngoài: AGG-uPE-uPE biên-uPE biên-uPE-AGG (A-02 đã xác nhận)"
+      cell_site_rings: "1 ring: uPE biên - CSG - CSG - uPE biên (A-03 đã xác nhận)"
+      igp_domains: "2 miền IS-IS riêng biệt (A-06 đã xác nhận)"
+    target_3y: "chưa có – kiến trúc sư chỉ yêu cầu thiết kế theo mô hình đại diện; số mở rộng tối đa để định cỡ IP plan/scale xem Q-17 (Medium)"
+
+  availability:
+    sla: "chưa có trong input"
+    failure_domains:
+      - "Dual AGG, mỗi AGG nối một PE VN-2 (TOPO)"
+      - "Dual uPE biên giữa 2 miền IS-IS (A-03)"
+      - "Topology ring ở cả 2 domain (A-02, A-03)"
+    protection: "IS-IS + TI-LFA; Flex-Algo disjoint (FR-12, FR-13). Mức bảo vệ link/node/SRLG chưa nêu – Q-15"
+    rpo: "N/A (mạng transport)"
+    rto: "chưa có – kiến trúc sư trả lời 'chưa có thời gian hội tụ mục tiêu' (Q-06); hỏi lại ở Q-15 (Medium), không tự đặt"
+
+  security: []   # chưa có yêu cầu; Q-12 (Medium)
+
+  integrations:
+    - "Kết nối liên domain Aggregation & Access <-> Cell-Site Router qua 2 uPE biên (FR-04, FR-15, CON-03) – giải pháp sẽ chọn ở bước thiết kế từ tài liệu official Cisco."
+    - "SR-PCE/Crosswork cho SR-TE ODN (FR-14) – hiện trạng chưa rõ (Q-18)."
+    - "Điểm handoff AGG <-> PE VN-2 (non-SR) – chỉ ghi điểm, không thiết kế (CON-09, FR-06)."
+
+  operations: []   # chưa có; Q-09, Q-10, Q-11
+
+  migration: "Không áp dụng – greenfield SRv6 uSID (FR-08, Gate 0 Q-01)."
+
+  domain_answers:
+    common_checklist:
+      objectives_scope: "Có: HLD SRv6 uSID greenfield, 2 miền IS-IS, kết nối liên domain, dịch vụ Mobile backhaul L3VPN/L2VPN-EVPN/L3VPN doanh nghiệp, IP plan. Out: VN-2 (chỉ handoff), timing, Internet."
+      current_state: "Greenfield (Q-01)."
+      scale: "Mô hình đại diện 2 AGG/7 uPE/2 CSG (Q-05/A-01). Thiếu dự báo mở rộng (Q-17, Medium)."
+      performance: "Thiếu băng thông, tốc độ link, QoS (Q-08, Medium). Có yêu cầu đường low-latency qua Flex-Algo (FR-13)."
+      availability: "TI-LFA + Flex-Algo disjoint; chưa có SLA/thời gian hội tụ (Q-15, Medium)."
+      security: "Thiếu (Q-12, Medium)."
+      vendor: "Có: ASR 9010 Lightspeed-Plus; N540X-16Z8Q2C-D; IOS-XR 24.2.21 cố định (Q-04)."
+      integration: "SR-PCE/Crosswork (FR-14, hiện trạng Q-18); handoff VN-2 tại AGG (CON-09). OSS/NMS thiếu (Q-10)."
+      operations: "Thiếu (Q-11)."
+      migration: "Không áp dụng (greenfield)."
+      budget_timeline: "Thiếu (Q-13, Low)."
+    sp-core-sr:
+      SR-IQ-01: "Đã trả lời: SRv6 uSID, greenfield; không chạy song song/interworking với MPLS/LDP (VN-2 ngoài phạm vi, chỉ handoff) – Gate 0 Q-01, Q-02. (FR-08, CON-09)"
+      SR-IQ-02: "Đã trả lời: AGG/uPE = ASR 9010 line card Lightspeed-Plus; CSG = N540X-16Z8Q2C-D; IOS-XR 24.2.21 cố định – Gate 0 Q-04, A-04. Chưa nêu loại RSP của ASR 9010 (không chặn ở mức HLD). Hỗ trợ tính năng ở 24.2.21 cần kiểm tra theo tài liệu Cisco (X-03)."
+      SR-IQ-03: "Trả lời một phần: mô hình đại diện 2 AGG, 7 uPE (2 uPE biên), 2 CSG; 2 ring Aggregation & Access dùng chung 2 AGG; 1 ring CSG khép tại 2 uPE biên – Gate 0 Q-05/A-01, A-02, A-03. Dự báo 3-5 năm / số node tối đa mỗi ring chưa có -> Q-17 (Medium; kiến trúc sư đã chỉ đạo thiết kế theo mô hình đại diện nên không chặn)."
+      SR-IQ-04: "Đã trả lời: 2 miền IS-IS riêng biệt (Aggregation & Access, Cell-Site); ranh giới tại 2 uPE biên, node border thuộc cả 2 miền – Gate 0 A-06, A-03. Cấu trúc level/instance trong từng miền là quyết định thiết kế (SR-DC-03/05)."
+      SR-IQ-05: "Đã trả lời: thiết kế tự đề xuất IP plan, dùng khối IPv6 ULA làm ví dụ – Gate 0 A-08. Việc có cần IPv4 cho underlay/quản lý và số AS BGP chưa nêu -> Q-14 (Medium)."
+      SR-IQ-06: "Trả lời một phần: dùng IS-IS + TI-LFA – Gate 0 Q-06. Chưa có mục tiêu hội tụ và mức bảo vệ (link/node/SRLG) -> Q-15 (Medium), không tự đặt."
+      SR-IQ-07: "Đã trả lời: cần đường low-latency và disjoint qua Flex-Algo; SR-TE ODN – Gate 0 Q-06. Không có yêu cầu bandwidth-aware/slicing trong input (slicing 5G thuộc sp-mobile-transport, không trong phạm vi)."
+      SR-IQ-08: "Trả lời một phần: được dùng SR-PCE/Crosswork – Gate 0 Q-06. Chưa rõ đã có sẵn hay triển khai mới, phiên bản -> Q-18 (Medium)."
+      SR-IQ-09: "Chưa có: yêu cầu MTU end-to-end -> Q-19 (Medium)."
+      SR-IQ-10: "Đã trả lời: mạng ngoài phạm vi là VN-2 (non-SR), giao tiếp tại 2 AGG; HLD chỉ ghi điểm handoff – Gate 0 Q-02. Không có Internet (Q-03)."
+    common-mgmt-ops:
+      MGMT-IQ-01: "Không có trong input – Q-09"
+      MGMT-IQ-02: "Không có trong input – Q-09"
+      MGMT-IQ-03: "Timing PTP/SyncE ngoài phạm vi HLD (Gate 0 Q-07). NTP cho thiết bị chưa nêu – xử lý cùng Q-09/Q-10."
+      MGMT-IQ-04: "Không có trong input – Q-10"
+      MGMT-IQ-05: "Không có trong input – Q-11"
+
+  assumptions:
+    - {id: A-01, text: "Số node trong Topology.jpg là mô hình đại diện. KẾT QUẢ: Xác nhận – thiết kế đúng theo mô hình 2 AGG, 7 uPE (2 uPE biên), 2 CSG (Gate 0 Q-05/A-01).", need_confirm: false}
+    - {id: A-02, text: "Domain Aggregation & Access gồm 2 ring dùng chung 2 AGG (vòng trong AGG-uPE-uPE-uPE-AGG; vòng ngoài AGG-uPE-uPE biên-uPE biên-uPE-AGG). KẾT QUẢ: Xác nhận (Gate 0 A-02).", need_confirm: false}
+    - {id: A-03, text: "Ring CSG khép tại 2 uPE biên; uPE biên là node border thuộc cả 2 domain. KẾT QUẢ: Xác nhận (Gate 0 A-03).", need_confirm: false}
+    - {id: A-04, text: "Mọi AGG và uPE là ASR9K; mọi CSG là NCS540. KẾT QUẢ: Xác nhận – AGG/uPE là ASR 9010, CSG là N540X-16Z8Q2C-D (Gate 0 A-04, Q-04).", need_confirm: false}
+    - {id: A-05, text: "Nhãn 'Cisco Cell-Site Gateway/Router' trong sơ đồ và 'Cisco Cell-Site Router' trong yêu cầu là cùng một domain; node CSG = Cell-Site Gateway. (Chưa có trả lời riêng; ảnh hưởng thấp – Gate 0 A-03/A-04 dùng cùng cách hiểu.)", need_confirm: true}
+    - {id: A-06, text: "'2 domain' là 2 miền IGP/SR riêng biệt. KẾT QUẢ: Xác nhận – 2 miền IS-IS riêng biệt, cần giải pháp liên domain (Gate 0 A-06).", need_confirm: false}
+    - {id: A-07, text: "VN-2 (non-SR) nằm ngoài phạm vi thiết kế. KẾT QUẢ: Xác nhận qua Q-02 – ngoài phạm vi, chỉ ghi điểm handoff tại AGG.", need_confirm: false}
+    - {id: A-08, text: "IP plan dùng IPv6. KẾT QUẢ: Xác nhận – tự thiết kế IP plan, dùng khối IPv6 ULA làm ví dụ (Gate 0 A-08).", need_confirm: false}
+    - {id: A-09, text: "Điểm cuối dịch vụ nằm ngoài 2 domain (mobile core cho Mobile backhaul, site/PE doanh nghiệp ở xa) được coi là nằm ngoài phạm vi, đi qua điểm handoff tại AGG; HLD không thiết kế phương thức handoff dịch vụ (suy ra từ Q-02 + Q-03).", need_confirm: true}
+    - {id: A-10, text: "Không có NFR định lượng (SLA, thời gian hội tụ, băng thông) trong input; HLD sẽ để trống/ghi TBD các giá trị này cho tới khi kiến trúc sư cung cấp, không tự đặt.", need_confirm: true}
+
+  conflicts:
+    - id: X-01
+      requirement_ids: [FR-01, FR-07, FR-08]
+      text: "Yêu cầu SRv6 nhưng sơ đồ chỉ ghi 'SEGMENT ROUTING (SR)' – không rõ SR-MPLS hiện hữu hay nhãn chung."
+      status: resolved
+      resolution: "Gate 0 Q-01: greenfield SRv6 uSID. Nhãn 'SR' trong sơ đồ hiểu là SRv6 uSID; không có migration (FR-08)."
+    - id: X-02
+      requirement_ids: [FR-02, FR-06, CON-09]
+      text: "Yêu cầu nêu 2 domain nhưng sơ đồ có thêm VN-2 (non-SR) nối vào AGG."
+      status: resolved
+      resolution: "Gate 0 Q-02: VN-2 ngoài phạm vi; HLD chỉ ghi điểm handoff tại AGG, không thiết kế interworking SRv6 <-> non-SR (CON-09). Điểm cuối dịch vụ ngoài phạm vi – A-09."
+    - id: X-03
+      requirement_ids: [FR-01, FR-08, FR-10, FR-12, FR-13, FR-14, CON-06, CON-07, CON-08]
+      text: "Khả năng hỗ trợ SRv6 uSID và các tính năng yêu cầu phụ thuộc phần cứng/phần mềm."
+      status: partially_resolved
+      resolution: "Gate 0 Q-04: model đã cố định (ASR 9010 Lightspeed-Plus, N540X-16Z8Q2C-D, IOS-XR 24.2.21 cố định). Hướng xử lý: ở bước thiết kế (Agent 1) phải đối chiếu tài liệu official Cisco (release notes / configuration guide 24.2.x, Feature Navigator) cho từng tính năng trên từng nền tảng – SRv6 uSID, TI-LFA SRv6, Flex-Algo SRv6, SR-TE ODN SRv6 với SR-PCE, giải pháp liên domain được chọn, L3VPN/EVPN (VPWS/ELAN) over SRv6 – đặc biệt với N540X-16Z8Q2C-D. Release cố định nên tính năng nào không hỗ trợ phải báo lại kiến trúc sư như conflict mới, không tự đổi release/phần cứng."
+
+  open_questions:
+    # ---- Đã đóng sau Gate 0 ----
+    - {id: Q-01, text: "Greenfield/brownfield, data plane mục tiêu.", impact: High, blocks: ["data plane"], status: closed, answer: "Greenfield SRv6 uSID (gate0_answers Q-01)"}
+    - {id: Q-02, text: "Phạm vi VN-2 (non-SR).", impact: High, blocks: ["scope"], status: closed, answer: "Ngoài phạm vi; chỉ ghi điểm handoff tại AGG (gate0_answers Q-02)"}
+    - {id: Q-03, text: "Dịch vụ cần truyền tải.", impact: High, blocks: ["service design"], status: closed, answer: "Mobile backhaul L3VPN, L2VPN/EVPN, L3VPN doanh nghiệp; không có Internet (gate0_answers Q-03). Số VRF/EVI chưa có -> Q-20"}
+    - {id: Q-04, text: "Model phần cứng và release.", impact: High, blocks: ["feature set"], status: closed, answer: "ASR 9010 Lightspeed-Plus; N540X-16Z8Q2C-D; IOS-XR 24.2.21 cố định (gate0_answers Q-04)"}
+    - {id: Q-05, text: "Quy mô thực tế và dự báo.", impact: High, blocks: ["IS-IS design"], status: closed, answer: "Mô hình đại diện; thiết kế theo đúng mô hình (gate0_answers Q-05/A-01). Dự báo mở rộng tách thành Q-17 (Medium)"}
+    - {id: Q-06, text: "Sẵn sàng và kỹ thuật lưu lượng.", impact: High, blocks: ["resiliency"], status: closed, answer: "IGP + TI-LFA, Flex-Algo, SR-TE ODN qua SR-PCE/Crosswork; chưa có thời gian hội tụ mục tiêu (gate0_answers Q-06) -> Q-15"}
+    - {id: Q-07, text: "Đồng bộ thời gian cell-site.", impact: High, blocks: ["timing"], status: closed, answer: "Timing PTP/SyncE ngoài phạm vi HLD (gate0_answers Q-07)"}
+
+    # ---- High còn mở ----
+    - id: Q-16
+      text: "Phần thiết kế dịch vụ trên SRv6 (Mobile backhaul L3VPN, L2VPN/EVPN, L3VPN doanh nghiệp – BGP SRv6 services, RR, cấp phát SID dịch vụ) chưa có pack (sp-services-vpn). Phương án: (a) Viết pack sp-services-vpn trước, kiến trúc sư duyệt rồi mới thiết kế (như đã làm với sp-core-sr); (b) HLD lượt này chỉ thiết kế transport (sp-core-sr) và nêu nguyên tắc dịch vụ ở mức tổng quan, chi tiết dịch vụ để giai đoạn sau; (c) Thiết kế dịch vụ trực tiếp không theo pack (chấp nhận rủi ro thiếu checklist/rule)."
+      impact: High
+      blocks: ["service design FR-09/FR-10/FR-11", "BGP/RR design", "phạm vi Agent 1"]
+
+    # ---- Medium / Low (theo dõi, không chặn transport) ----
+    - id: Q-15
+      text: "Mục tiêu thời gian hội tụ (vd < 50 ms) và mức bảo vệ TI-LFA cần đạt: link, node, SRLG? Có SLA sẵn sàng cụ thể không? (SR-IQ-06) – kiến trúc sư đã cho biết chưa có con số; thiết kế sẽ để TBD nếu không có."
+      impact: Medium
+      blocks: ["SR-DC-07", "NFR availability"]
+    - id: Q-17
+      text: "Ngoài mô hình đại diện, có giới hạn mở rộng cần định cỡ không (số CSG tối đa mỗi ring, số ring CSG / cặp uPE biên, tổng số node 3-5 năm)? Dùng để định cỡ IP plan và scale IGP. (SR-IQ-03)"
+      impact: Medium
+      blocks: ["SR-DC-03", "SR-DC-04", "IP plan sizing"]
+    - id: Q-18
+      text: "SR-PCE/Crosswork đã có sẵn hay triển khai mới, phiên bản/sản phẩm Crosswork nào (vd Crosswork Network Controller)? (SR-IQ-08)"
+      impact: Medium
+      blocks: ["SR-DC-09", "integration"]
+    - id: Q-19
+      text: "Yêu cầu MTU end-to-end trên các link transport (CSG ring, uPE ring, AGG)? (SR-IQ-09)"
+      impact: Medium
+      blocks: ["SR-DC-11"]
+    - id: Q-20
+      text: "Số VRF/EVI dự kiến cho từng loại dịch vụ (Mobile backhaul L3VPN, L2VPN/EVPN, L3VPN doanh nghiệp), loại EVPN (VPWS/ELAN)?"
+      impact: Medium
+      blocks: ["service design", "SID scale"]
+    - id: Q-08
+      text: "Băng thông và tốc độ link từng lớp (CSG uplink, ring uPE, AGG, AGG-PE VN-2), mô hình lưu lượng, yêu cầu độ trễ, QoS/class dịch vụ?"
+      impact: Medium
+      blocks: ["capacity", "QoS"]
+    - id: Q-09
+      text: "Có mạng OOB riêng không? Hệ thống AAA hiện có (TACACS+/RADIUS, ISE...)? NTP server? (MGMT-IQ-01, MGMT-IQ-02, MGMT-IQ-03)"
+      impact: Medium
+      blocks: ["MGMT-DC-01", "MGMT-DC-02"]
+    - id: Q-10
+      text: "Hệ thống giám sát/logging/telemetry và OSS/NMS hiện có, yêu cầu lưu log? (MGMT-IQ-04)"
+      impact: Medium
+      blocks: ["MGMT-DC-04"]
+    - id: Q-12
+      text: "Yêu cầu bảo mật/tuân thủ: bảo vệ control plane, lọc SRv6/SID tại biên, quy định nội bộ VNPT?"
+      impact: Medium
+      blocks: ["security design"]
+    - id: Q-14
+      text: "(Phần còn lại sau A-08) Có cần IPv4 cho loopback/link/quản lý không? Số AS BGP sử dụng (hay dùng private AS làm ví dụ như ULA)?"
+      impact: Medium
+      blocks: ["IP plan (FR-05)", "BGP design"]
+    - id: Q-11
+      text: "Mức tự động hóa mong muốn và công cụ/kỹ năng đội vận hành (NETCONF/YANG, Ansible, NSO)? (MGMT-IQ-05)"
+      impact: Low
+      blocks: ["MGMT-DC-05"]
+    - id: Q-13
+      text: "Mốc thời gian dự án và giới hạn ngân sách (nếu có)?"
+      impact: Low
+      blocks: ["timeline"]
+    - id: Q-21
+      text: "Xác nhận A-05 (Cell-Site Gateway/Router là cùng domain, CSG = Cell-Site Gateway) và A-09 (điểm cuối dịch vụ nằm ngoài phạm vi, đi qua handoff tại AGG)."
+      impact: Low
+      blocks: ["thuật ngữ", "phạm vi dịch vụ"]

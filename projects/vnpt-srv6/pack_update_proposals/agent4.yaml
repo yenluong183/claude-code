@@ -1,0 +1,67 @@
+# Pack Update Proposals – Agent 4 (vnpt-srv6, review HLD v0.1 vòng 1, 2026-12-19)
+# Đề xuất – KHÔNG sửa file pack. Kiến trúc sư duyệt rồi mới cập nhật pack.
+# Lỗi phát hiện ở review mà review_checks hiện tại của pack chưa bắt được trực tiếp.
+
+proposals:
+  - pack_id: sp-core-sr
+    type: review_check
+    content:
+      new_id: SR-RC-11
+      check: "Phiên control plane tới controller/RR (PCEP, BGP-LS, BGP overlay) có reachability từ mọi domain qua ranh giới summary/redistribution (khối địa chỉ controller nằm trong prefix-set redistribution hoặc trong khối loopback được summarize); address family của PCEP/BGP khớp với underlay (IPv4/IPv6) và giới hạn của PCE"
+      severity_if_fail: Major
+      applies_to: [HLD, LLD]
+      sources: ["sources.yaml#cisco-xr-sr-config-guide"]
+    reason: "RC-01 (vnpt-srv6): policy redistribution chỉ cho summary locator/loopback, Bảng địa chỉ không có khối controller; S-06-E01 ghi SR-PCE 'IPv4 control plane' trong khi underlay IPv6-only. SR-RC-07 chỉ kiểm tra có PCE và dự phòng, không kiểm tra reachability/address family."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: review_check
+    content:
+      new_id: SR-RC-12
+      check: "Khi nhiều node border cùng quảng bá summary của một domain, hành vi khi domain bị phân mảnh (lỗi kép) được mô tả: blackhole tại border mất đường, tác động của UPA tới PE đầu vào, biện pháp giảm thiểu (vd partition detection/leak specific) hoặc rủi ro được chấp nhận"
+      severity_if_fail: Major
+      applies_to: [HLD, LLD]
+      sources: ["sources.yaml#rfc9929 (đề xuất key mới – agent2.yaml)", "sources.yaml#cisco-xr-sr-config-guide"]
+    reason: "RC-02 (vnpt-srv6): RFC 9929 Section 6 – 'UPA is not meant to address an area/domain partition'. SR-RC-04 chỉ yêu cầu hành vi khi lỗi node border, không bao phủ phân mảnh domain với summary dùng chung."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: review_check
+    content:
+      ref_id: SR-RC-06
+      change: "Mở rộng SR-RC-06 (hoặc thêm SR-RC-13): 'Flex-Algo disjoint dual-plane: quy tắc affinity khả thi trên topology thực (ring nhỏ cần link dùng chung), mỗi plane liên thông end-to-end; summary/redistribution theo algorithm tại node border nhất quán với plane (không quảng bá summary của plane tại border không có đường trong plane)'"
+      severity_if_fail: Major
+      applies_to: [HLD, LLD]
+      sources: ["sources.yaml#rfc9350", "sources.yaml#cisco-converged-sdn-transport"]
+    reason: "RC-03 (vnpt-srv6): tô màu '2 nửa ring' trên ring 4 node không cho 2 plane phủ đủ node; summary Algo 129/130 do cả 2 uPE biên quảng bá có thể hút lưu lượng plane về border không có đường trong plane."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: hld_section
+    content:
+      section: "6.x.7 Flex-Algo và SR-TE/ODN/PCE"
+      add_items: ["Giới hạn tối ưu từng domain của Flex-Algo qua redistribution; đánh giá Flexible Algorithm Prefix Metric", "IGP point-to-point trên link có đo delay (yêu cầu flood giá trị PM)"]
+    reason: "RC-13, RC-05 (vnpt-srv6): S-07-E02 (FAPM), S-R-03 ('P2P configuration on IGP is required for flooding the value')."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: source
+    content:
+      key: cisco-xr-performance-measurement
+      action: "thêm key mới"
+      title: "Segment Routing Configuration Guide (IOS XR) – Configure Performance Measurement (link delay)"
+      verified_urls:
+        - {platform: "NCS 540", version: "IOS XR 24.1.x-24.4.x", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configure-performance-measurement.html"}
+      tier: A
+    reason: "Cần cho SR-RC-06 (đo delay khi dùng metric delay); dự án vnpt-srv6 thiếu nguồn này (R-09)."
+    project: vnpt-srv6
+
+  - pack_id: common-mgmt-ops
+    type: decision
+    content:
+      new_id: MGMT-DC-06
+      topic: "Sao lưu cấu hình và nâng cấp phần mềm"
+      options: ["sao lưu off-box định kỳ + khi commit", "rollback cấu hình theo commit", "nâng cấp/SMU từng node có rút lưu lượng"]
+      criteria: ["release cố định hay theo vòng đời", "công cụ hiện có", "khả năng rút lưu lượng (overload bit, topology two-connected)"]
+    reason: "RC-04 (vnpt-srv6): hld_extension có section 11.6 và review check MGMT-RC-04 nhưng decision_catalog không có mục tương ứng, nên Agent 2 không lập decision và 11.6 bị bỏ trống."
+    project: vnpt-srv6

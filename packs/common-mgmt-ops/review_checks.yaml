@@ -1,0 +1,6 @@
+checks:
+  - {id: MGMT-RC-01, check: "Có đường truy cập quản trị khi data plane lỗi, hoặc rủi ro được ghi nhận", severity_if_fail: Major, applies_to: [HLD, LLD], sources: []}
+  - {id: MGMT-RC-02, check: "AAA có máy chủ dự phòng và phương án fallback local được mô tả", severity_if_fail: Major, applies_to: [HLD, LLD], sources: ["sources.yaml#rfc-tacacs"]}
+  - {id: MGMT-RC-03, check: "Nguồn thời gian có ít nhất hai nguồn độc lập", severity_if_fail: Major, applies_to: [HLD, LLD], sources: ["sources.yaml#rfc-ntpv4"]}
+  - {id: MGMT-RC-04, check: "Có sao lưu cấu hình và quy trình nâng cấp phần mềm", severity_if_fail: Major, applies_to: [HLD, LLD], sources: []}
+  - {id: MGMT-RC-05, check: "Management plane được bảo vệ (ACL/CoPP, giao thức mã hóa)", severity_if_fail: Major, applies_to: [HLD, LLD], sources: []}

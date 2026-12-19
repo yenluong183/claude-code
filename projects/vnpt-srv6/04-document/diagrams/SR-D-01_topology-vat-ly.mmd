@@ -1,0 +1,61 @@
+%% SR-D-01 – Topology vật lý (physical) – HLD v0.1, section 5.1 / 6.1.1 / 6.1.10
+%% Nguồn: DD-04 (Gate 1 Q-22, Q-26), DD-01, DD-13; Topology.jpg. Tên node là nhãn tạm (tên thật ở LLD).
+%% Tốc độ link: TBD (Q-08).
+flowchart LR
+  subgraph VN2["VN-2 (non-SR) – ngoài phạm vi"]
+    VPE1["PE VN-2 số 1"]
+    VPE2["PE VN-2 số 2"]
+  end
+
+  subgraph AA["Domain Aggregation & Access – ASR 9010 (LC gen 5), IOS-XR 24.2.21"]
+    AGG1["AGG-1<br/>ASR 9010"]
+    AGG2["AGG-2<br/>ASR 9010"]
+    UPE1["UPE-1<br/>ASR 9010"]
+    UPE2["UPE-2<br/>ASR 9010"]
+    UPE3["UPE-3<br/>ASR 9010"]
+    UPE4["UPE-4<br/>ASR 9010"]
+    UPE5["UPE-5<br/>ASR 9010"]
+    UPEB1["UPEB-1 (uPE biên)<br/>ASR 9010"]
+    UPEB2["UPEB-2 (uPE biên)<br/>ASR 9010"]
+  end
+
+  subgraph CS["Domain Cell-Site Router – N540X-16Z8Q2C-D, IOS-XR 24.2.21"]
+    CSG1["CSG-1<br/>N540X-16Z8Q2C-D"]
+    CSG2["CSG-2<br/>N540X-16Z8Q2C-D"]
+  end
+
+  %% Handoff VN-2 (ngoài phạm vi)
+  VPE1 ---|"handoff"| AGG1
+  VPE2 ---|"handoff"| AGG2
+
+  %% Link trực tiếp AGG-1 - AGG-2 (Gate 1 Q-26) – đoạn chung của 2 ring
+  AGG1 ===|"AGG-1 - AGG-2 (đoạn chung 2 ring)"| AGG2
+
+  %% Ring trong
+  AGG1 ---|"ring trong"| UPE1
+  UPE1 ---|"ring trong"| UPE2
+  UPE2 ---|"ring trong"| UPE3
+  UPE3 ---|"ring trong"| AGG2
+
+  %% Ring ngoài
+  AGG1 ---|"ring ngoài"| UPE4
+  UPE4 ---|"ring ngoài"| UPEB1
+  UPEB1 ===|"UPEB-1 - UPEB-2 (ring ngoài + ring cell-site)"| UPEB2
+  UPEB2 ---|"ring ngoài"| UPE5
+  UPE5 ---|"ring ngoài"| AGG2
+
+  %% Ring cell-site
+  UPEB1 ---|"ring cell-site"| CSG1
+  CSG1 ---|"ring cell-site"| CSG2
+  CSG2 ---|"ring cell-site"| UPEB2
+
+  classDef agg fill:#7b3a10,color:#fff,stroke:#333;
+  classDef upe fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef upeb fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef ext fill:#f3d1ee,color:#7a1f6e,stroke:#7a1f6e;
+  class AGG1,AGG2 agg;
+  class UPE1,UPE2,UPE3,UPE4,UPE5 upe;
+  class UPEB1,UPEB2 upeb;
+  class CSG1,CSG2 csg;
+  class VPE1,VPE2 ext;

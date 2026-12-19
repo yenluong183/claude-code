@@ -1,0 +1,12 @@
+project: ""
+phase: HLD            # HLD | Slide | LLD
+document: HLD         # HLD | Slide | LLD
+created: "YYYY-MM-DD"
+step: agent0          # agent0 | gate0 | agent1 | agent2 | gate1 | agent3 | agent4 | gate2 | done
+review_round: 0       # tối đa 3
+architect_notes: ""
+gate0_answers: []     # [{question_id: Q-01, answer: ""}]
+gate1_decisions: []   # [{decision_id: DD-01, status: approved | rejected, note: ""}]
+accepted_risks: []    # [{comment_id: RC-xx, note: "", accepted_by: ""}]
+baseline: ""          # vd 04-document/HLD_v1.0.md
+history: []           # [{date: "", step: "", note: ""}]

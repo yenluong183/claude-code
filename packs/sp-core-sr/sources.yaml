@@ -1,0 +1,19 @@
+# Bản nháp v0.1: URL vendor để trống, Agent 1 tìm và kiểm chứng trong lần dùng đầu tiên,
+# sau đó đưa vào đây qua Pack Update Proposal.
+sources:
+  # Cisco IOS-XR (tier A) – Agent 1 tìm đúng bản theo platform/phiên bản trong Brief
+  - {key: cisco-xr-srv6-config-guide, title: "Segment Routing Configuration Guide (IOS XR) – chương SRv6", vendor: Cisco, doc_type: config-guide, version: "theo Brief", url: "", tier: A}
+  - {key: cisco-xr-sr-config-guide, title: "Segment Routing Configuration Guide (IOS XR) – IS-IS SR, TI-LFA, Flex-Algo, SR-TE, ODN", vendor: Cisco, doc_type: config-guide, version: "theo Brief", url: "", tier: A}
+  - {key: cisco-xr-release-notes, title: "Release Notes IOS XR theo platform", vendor: Cisco, doc_type: release-notes, version: "theo Brief", url: "", tier: A}
+  - {key: cisco-feature-navigator, title: "Cisco Feature Navigator", vendor: Cisco, doc_type: scalability, version: "theo Brief", url: "", tier: A}
+  - {key: cisco-converged-sdn-transport, title: "Cisco Converged SDN Transport design guide (tham khảo thiết kế multi-domain SR/SRv6)", vendor: Cisco, doc_type: validated-design, version: "", url: "", tier: A}
+  # Tiêu chuẩn (tier B)
+  - {key: rfc8402, title: "RFC 8402 – Segment Routing Architecture", vendor: IETF, doc_type: standard, version: "", url: "https://www.rfc-editor.org/rfc/rfc8402", tier: B}
+  - {key: rfc8754, title: "RFC 8754 – IPv6 Segment Routing Header (SRH)", vendor: IETF, doc_type: standard, version: "", url: "https://www.rfc-editor.org/rfc/rfc8754", tier: B}
+  - {key: rfc8986, title: "RFC 8986 – SRv6 Network Programming", vendor: IETF, doc_type: standard, version: "", url: "https://www.rfc-editor.org/rfc/rfc8986", tier: B}
+  - {key: rfc9252, title: "RFC 9252 – BGP Overlay Services Based on SRv6", vendor: IETF, doc_type: standard, version: "", url: "https://www.rfc-editor.org/rfc/rfc9252", tier: B}
+  - {key: rfc9352, title: "RFC 9352 – IS-IS Extensions to Support SRv6", vendor: IETF, doc_type: standard, version: "", url: "https://www.rfc-editor.org/rfc/rfc9352", tier: B}
+  - {key: rfc9350, title: "RFC 9350 – IGP Flexible Algorithm", vendor: IETF, doc_type: standard, version: "", url: "https://www.rfc-editor.org/rfc/rfc9350", tier: B}
+  - {key: rfc9256, title: "RFC 9256 – Segment Routing Policy Architecture", vendor: IETF, doc_type: standard, version: "", url: "https://www.rfc-editor.org/rfc/rfc9256", tier: B}
+  - {key: draft-srv6-compression, title: "IETF SPRING – SRv6 SID compression (uSID/NEXT-C-SID); Agent 1 kiểm tra trạng thái RFC/draft hiện hành", vendor: IETF, doc_type: standard, version: "", url: "", tier: B}
+  - {key: draft-rtgwg-ti-lfa, title: "IETF RTGWG – TI-LFA; Agent 1 kiểm tra trạng thái RFC/draft hiện hành", vendor: IETF, doc_type: standard, version: "", url: "", tier: B}

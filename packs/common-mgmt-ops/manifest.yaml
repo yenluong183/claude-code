@@ -1,0 +1,13 @@
+pack_id: common-mgmt-ops
+name: "Quản trị và vận hành chung"
+pack_version: 0.1
+owner: ""
+last_reviewed: "2026-12-19"
+scope: "OOB, AAA, NTP/PTP, logging, telemetry, automation"
+always_load: true
+applies_to:
+  vendors: ["*"]
+  product_versions: {}
+detect_keywords: [oob, out-of-band, aaa, tacacs, radius, ntp, ptp, syslog, snmp, telemetry, netconf, automation, monitoring]
+related_packs: []
+out_of_scope: []

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng dẫn sử dụng Network Design Agent</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1f2328; --muted: #5b636d;
+    --line: #e1e3e6; --accent: #1f5fae; --accent-soft: #e8f0fb;
+    --gate: #b4530f; --gate-soft: #fdf1e7; --ok: #1d7a4a; --ok-soft: #e6f4ec;
+    --code-bg: #f1f2f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181b; --surface: #1e2125; --text: #e6e8eb; --muted: #9aa3ad;
+      --line: #30353b; --accent: #6ea8ff; --accent-soft: #1c2a3d;
+      --gate: #f0a060; --gate-soft: #35261a; --ok: #5cc98d; --ok-soft: #1a2e23;
+      --code-bg: #262a2f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  .layout { display: grid; grid-template-columns: 240px 1fr; max-width: 1200px; margin: 0 auto; }
+  nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 32px 20px;
+    border-right: 1px solid var(--line); font-size: 14px; }
+  nav .brand { font-weight: 700; margin-bottom: 16px; }
+  nav a { display: block; color: var(--muted); text-decoration: none; padding: 5px 0; }
+  nav a:hover { color: var(--accent); }
+  main { padding: 40px 48px 80px; min-width: 0; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0 0 8px; }
+  .lead { color: var(--muted); font-size: 17px; margin: 0 0 32px; max-width: 72ch; }
+  h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 17px; margin: 24px 0 8px; }
+  p, li { max-width: 75ch; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 0.9em;
+    background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font-size: 14px; line-height: 1.5; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15px;
+    background: var(--surface); }
+  th, td { text-align: left; padding: 9px 12px; border: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--accent-soft); font-weight: 600; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin: 16px 0; }
+  .note { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .warn { border-left: 4px solid var(--gate); background: var(--gate-soft); padding: 12px 16px; border-radius: 6px; margin: 16px 0; }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps > li { counter-increment: s; position: relative; padding: 0 0 16px 44px; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 0;
+    width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; }
+  .node { background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 12px; font-size: 14px; text-align: center; min-width: 96px; }
+  .node b { display: block; font-size: 13px; color: var(--accent); }
+  .node.gate { background: var(--gate-soft); border-color: var(--gate); }
+  .node.gate b { color: var(--gate); }
+  .node.done { background: var(--ok-soft); border-color: var(--ok); }
+  .node.done b { color: var(--ok); }
+  .arrow { color: var(--muted); font-size: 18px; }
+  .loop { font-size: 14px; color: var(--muted); margin-top: -4px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px;
+    background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    nav { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--line); }
+    main { padding: 24px 20px 60px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <div class="brand">Network Design Agent</div>
+  <a href="#tong-quan">1. Tổng quan</a>
+  <a href="#bat-dau">2. Bắt đầu nhanh</a>
+  <a href="#lenh">3. Các lệnh</a>
+  <a href="#luong">4. Luồng làm việc và Gate</a>
+  <a href="#gate">5. Việc của bạn ở mỗi Gate</a>
+  <a href="#agents">6. Năm agent</a>
+  <a href="#du-an">7. Cấu trúc thư mục dự án</a>
+  <a href="#phase">8. HLD, Slide, LLD</a>
+  <a href="#pack">9. Domain Pack</a>
+  <a href="#faq">10. Câu hỏi thường gặp</a>
+</nav>
+
+<main>
+<h1>Hướng dẫn sử dụng Network Design Agent</h1>
+<p class="lead">Bộ 5 agent viết tài liệu thiết kế mạng SP/DC (HLD, Slide, LLD) trong Claude Code, do một agent quản lý chung điều phối. Kiến trúc sư đưa yêu cầu vào, duyệt ở 3 gate và nhận tài liệu đã qua review.</p>
+
+<h2 id="tong-quan">1. Tổng quan</h2>
+<p>Bạn chỉ làm việc với agent quản lý qua lệnh <code>/network-design</code>. Agent quản lý gọi 5 agent chuyên môn theo thứ tự và dừng ở mỗi gate để bạn duyệt.</p>
+
+<div class="flow">
+  <div class="node"><b>Bạn</b>Yêu cầu + duyệt</div><span class="arrow">⇄</span>
+  <div class="node"><b>/network-design</b>Agent quản lý</div><span class="arrow">→</span>
+  <div class="node"><b>Agent 0–4</b>Làm từng bước</div><span class="arrow">→</span>
+  <div class="node"><b>projects/&lt;dự án&gt;/</b>Artifact trên đĩa</div>
+</div>
+
+<table>
+  <tr><th>Thành phần</th><th>Vị trí</th><th>Vai trò</th></tr>
+  <tr><td>Agent quản lý (skill)</td><td><code>.claude/skills/network-design/</code></td><td>Điều phối, quản lý gate, vòng review, <code>state.yaml</code></td></tr>
+  <tr><td>5 agent chuyên môn</td><td><code>.claude/agents/nd-*.md</code></td><td>Phân tích, research, kiến trúc, viết, review</td></tr>
+  <tr><td>Thư viện chung</td><td><code>common/</code></td><td>Checklist, whitelist nguồn, khung HLD, style guide, checklist review</td></tr>
+  <tr><td>Domain Pack</td><td><code>packs/&lt;pack_id&gt;/</code></td><td>Kiến thức riêng từng công nghệ (6 file cố định)</td></tr>
+  <tr><td>Dự án</td><td><code>projects/&lt;dự án&gt;/</code></td><td>Input của bạn và mọi artifact do agent tạo</td></tr>
+</table>
+
+<div class="note">Agent không chứa kiến thức domain. Muốn thêm một công nghệ mới, bạn viết thêm một pack, không sửa agent.</div>
+
+<h2 id="bat-dau">2. Bắt đầu nhanh</h2>
+<ol class="steps">
+  <li><b>Mở Claude Code tại thư mục <code>Network-Design</code>.</b> Nếu vừa tạo hoặc sửa agent, mở session mới để nạp lại.</li>
+  <li><b>Tạo dự án:</b>
+    <pre><code>/network-design dc-hanoi new HLD</code></pre>
+    Agent quản lý tạo <code>projects/dc-hanoi/</code> và <code>state.yaml</code>.</li>
+  <li><b>Đặt tài liệu yêu cầu vào <code>projects/dc-hanoi/00-input/</code>:</b> RFP/TOR, biên bản họp, sơ đồ hiện trạng, inventory, tiêu chuẩn công ty. Template công ty đặt trong <code>00-input/template/</code>, tài liệu nội bộ hoặc tài liệu vendor đã tải về đặt trong <code>00-input/internal/</code>.</li>
+  <li><b>Chạy tiếp:</b>
+    <pre><code>/network-design dc-hanoi continue</code></pre>
+    Agent 0 phân tích yêu cầu, rồi dừng ở Gate 0 để hỏi bạn.</li>
+  <li><b>Trả lời câu hỏi ở mỗi gate, rồi gõ <code>continue</code></b> cho đến khi tài liệu qua Gate 2.</li>
+</ol>
+
+<h2 id="lenh">3. Các lệnh</h2>
+<table>
+  <tr><th>Lệnh</th><th>Khi nào dùng</th><th>Kết quả</th></tr>
+  <tr><td><code>/network-design &lt;dự án&gt; new [HLD|Slide|LLD]</code></td><td>Bắt đầu dự án hoặc phase mới</td><td>Tạo thư mục và <code>state.yaml</code></td></tr>
+  <tr><td><code>/network-design &lt;dự án&gt; continue</code></td><td>Chạy bước tiếp theo (mặc định)</td><td>Gọi agent kế tiếp hoặc trình gate</td></tr>
+  <tr><td><code>/network-design &lt;dự án&gt; status</code></td><td>Xem tiến độ</td><td>Phase, bước hiện tại, gate đang chờ, vòng review</td></tr>
+  <tr><td><code>/network-design pack-update</code></td><td>Sau khi kết thúc dự án</td><td>Gộp đề xuất cập nhật pack để bạn duyệt từng mục</td></tr>
+</table>
+<p>Bạn cũng có thể nói bằng lời thường, ví dụ “tiếp tục dự án dc-hanoi” hoặc “dự án dc-hanoi đang ở bước nào?”.</p>
+
+<h2 id="luong">4. Luồng làm việc và Gate</h2>
+<div class="flow">
+  <div class="node"><b>Agent 0</b>Yêu cầu</div><span class="arrow">→</span>
+  <div class="node gate"><b>Gate 0</b>Bạn duyệt</div><span class="arrow">→</span>
+  <div class="node"><b>Agent 1</b>Research</div><span class="arrow">→</span>
+  <div class="node"><b>Agent 2</b>Kiến trúc</div><span class="arrow">→</span>
+  <div class="node gate"><b>Gate 1</b>Bạn duyệt</div><span class="arrow">→</span>
+  <div class="node"><b>Agent 3</b>Viết</div><span class="arrow">→</span>
+  <div class="node"><b>Agent 4</b>Review</div><span class="arrow">→</span>
+  <div class="node gate"><b>Gate 2</b>Bạn duyệt</div><span class="arrow">→</span>
+  <div class="node done"><b>Baseline</b>v1.0</div>
+</div>
+<p class="loop">↺ Agent 4 báo REVISE: lỗi nội dung về Agent 3, lỗi kiến trúc về Agent 2, thiếu nguồn về Agent 1. Tối đa 3 vòng, sau đó bạn quyết.</p>
+
+<div class="warn">Agent quản lý không bao giờ tự qua gate. Mọi decision chỉ chuyển sang <code>approved</code> khi bạn đồng ý.</div>
+
+<h2 id="gate">5. Việc của bạn ở mỗi Gate</h2>
+<div class="grid2">
+  <div class="card">
+    <h3>Gate 0: sau Agent 0</h3>
+    <p><b>Bạn xem:</b> tóm tắt Requirement Register, danh sách pack đề xuất, assumptions cần xác nhận, conflicts, tối đa 7 câu hỏi High.</p>
+    <p><b>Bạn làm:</b> trả lời câu hỏi, xác nhận hoặc sửa danh sách pack, chọn hướng xử lý conflict.</p>
+    <p><b>Điều kiện qua:</b> không còn câu hỏi High; conflict đã có hướng xử lý.</p>
+  </div>
+  <div class="card">
+    <h3>Gate 1: sau Agent 2</h3>
+    <p><b>Bạn xem:</b> HLD Outline, Decision Log theo REQD/RCMD/PROJECT, yêu cầu Must chưa map, decision thiếu nguồn.</p>
+    <p><b>Bạn làm:</b> approve hoặc reject từng decision, quyết các điểm còn mở.</p>
+    <p><b>Điều kiện qua:</b> mọi Must đã map; decision đã approved hoặc có hướng xử lý.</p>
+  </div>
+  <div class="card">
+    <h3>Gate 2: sau Agent 4</h3>
+    <p><b>Bạn xem:</b> tài liệu và Review Report (verdict, số Critical/Major/Minor).</p>
+    <p><b>Bạn làm:</b> chấp nhận tài liệu, hoặc chấp nhận rủi ro cho các Major còn lại (được ghi vào <code>accepted_risks</code>).</p>
+    <p><b>Điều kiện qua:</b> PASS, hoặc Major còn lại đã được chấp nhận rủi ro.</p>
+  </div>
+</div>
+
+<h2 id="agents">6. Năm agent</h2>
+<table>
+  <tr><th>Agent</th><th>Tên</th><th>Đọc</th><th>Tạo ra</th></tr>
+  <tr><td>0</td><td><code>nd-requirement-analyst</code><br>Requirement Analyst</td><td><code>00-input/</code>, checklist chung, manifest và intake_checklist của pack</td><td><code>requirement_register.yaml</code>, <code>design_brief.yaml</code></td></tr>
+  <tr><td>1</td><td><code>nd-research-engineer</code><br>Research Engineer</td><td>Brief, whitelist, <code>sources.yaml</code> của pack; tìm web</td><td><code>source_registry.yaml</code> (trích đoạn nguyên văn, tier, version_match, gaps)</td></tr>
+  <tr><td>2</td><td><code>nd-solution-architect</code><br>Solution Architect</td><td>Brief, Source Registry, khung HLD, <code>hld_extension</code>, <code>decision_catalog</code></td><td><code>hld_outline.md</code>, <code>decision_log.yaml</code>, traceability, Pack Update Proposal</td></tr>
+  <tr><td>3</td><td><code>nd-technical-writer</code><br>Technical Writer</td><td>Outline, decision approved, Source Registry, style guide, template công ty</td><td><code>HLD_v0.x.md</code> (hoặc Slide/LLD), sơ đồ Mermaid/draw.io</td></tr>
+  <tr><td>4</td><td><code>nd-design-reviewer</code><br>Principal Architect</td><td>Tài liệu, Brief, Decision Log, Source Registry, checklist chung, <code>review_checks</code></td><td><code>review_report_vN.yaml</code>, Pack Update Proposal</td></tr>
+</table>
+
+<h3>Quy ước ID</h3>
+<table>
+  <tr><th>Tiền tố</th><th>Ý nghĩa</th><th>Tiền tố</th><th>Ý nghĩa</th></tr>
+  <tr><td><code>FR / NFR / CON</code></td><td>Yêu cầu chức năng / phi chức năng / ràng buộc</td><td><code>DD-xx</code></td><td>Design decision</td></tr>
+  <tr><td><code>A-xx</code></td><td>Assumption</td><td><code>S-xx</code>, <code>S-R-xx</code></td><td>Nguồn (do Agent 1 / Agent 4 thêm)</td></tr>
+  <tr><td><code>X-xx</code></td><td>Conflict</td><td><code>RC-xx</code></td><td>Comment review</td></tr>
+  <tr><td><code>Q-xx</code></td><td>Câu hỏi mở</td><td><code>GEN-xx</code></td><td>Check review chung</td></tr>
+</table>
+<p>Trong tài liệu, mọi khẳng định kỹ thuật phải có <code>[DD-xx]</code> hoặc <code>[S-xx]</code>. Agent 4 kiểm tra từng tham chiếu; tham chiếu sai được xếp Critical.</p>
+
+<h2 id="du-an">7. Cấu trúc thư mục dự án</h2>
+<pre><code>projects/&lt;dự án&gt;/
+├── state.yaml                 # tiến độ, câu trả lời gate, rủi ro đã chấp nhận
+├── 00-input/                  # BẠN đặt tài liệu vào đây
+│   ├── internal/              # tài liệu nội bộ, tài liệu vendor cần đăng nhập
+│   └── template/              # template công ty (nếu có)
+├── 01-requirements/           # Agent 0
+├── 02-research/               # Agent 1
+├── 03-design/                 # Agent 2
+├── 04-document/               # Agent 3  (+ diagrams/)
+├── 05-review/                 # Agent 4
+└── pack_update_proposals/     # Agent 2, Agent 4</code></pre>
+<div class="note">Mọi artifact là file YAML/Markdown. Bạn có thể mở và sửa trực tiếp, rồi gõ <code>continue</code>. Nên lưu cả thư mục dự án trong Git để có lịch sử thay đổi.</div>
+
+<h2 id="phase">8. HLD, Slide, LLD</h2>
+<p>Cả ba phase dùng chung 5 agent và 3 gate, chỉ khác input. Làm HLD trước để có baseline v1.0.</p>
+<table>
+  <tr><th>Phase</th><th>Lệnh</th><th>Agent 0</th><th>Agent 1</th><th>Agent 2</th></tr>
+  <tr><td>HLD</td><td><code>new &lt;dự án&gt; HLD</code></td><td>Phân tích yêu cầu đầy đủ</td><td>Research đầy đủ</td><td>Outline + Decision Log</td></tr>
+  <tr><td>Slide</td><td><code>new &lt;dự án&gt; Slide</code></td><td>Bỏ qua, dùng Brief của HLD</td><td>Bỏ qua</td><td>Dựng storyline từ HLD đã duyệt</td></tr>
+  <tr><td>LLD</td><td><code>new &lt;dự án&gt; LLD</code></td><td>Bổ sung inventory, IP plan, port map</td><td>Bổ sung config guide, release notes, scalability</td><td>Map từng decision HLD sang section LLD</td></tr>
+</table>
+<p>Với LLD, đặt dữ liệu triển khai (inventory, IP plan, port map) vào <code>00-input/</code> trước khi chạy.</p>
+
+<h2 id="pack">9. Domain Pack</h2>
+<p>Agent 0 chọn pack dựa trên <code>detect_keywords</code> trong manifest. Một dự án có thể dùng nhiều pack. Pack <code>common-mgmt-ops</code> luôn được nạp.</p>
+<table>
+  <tr><th>File</th><th>Nội dung</th><th>Agent dùng</th></tr>
+  <tr><td><code>manifest.yaml</code></td><td>Tên, phạm vi, phiên bản, vendor áp dụng, từ khóa nhận diện</td><td>0</td></tr>
+  <tr><td><code>intake_checklist.yaml</code></td><td>Câu hỏi yêu cầu riêng của domain</td><td>0</td></tr>
+  <tr><td><code>sources.yaml</code></td><td>Tài liệu chính thức của domain</td><td>1, 4</td></tr>
+  <tr><td><code>decision_catalog.yaml</code></td><td>Quyết định điển hình, phương án, tiêu chí</td><td>2</td></tr>
+  <tr><td><code>hld_extension.md</code></td><td>Section HLD riêng và bộ sơ đồ bắt buộc</td><td>2, 3</td></tr>
+  <tr><td><code>review_checks.yaml</code></td><td>Điểm kiểm tra kỹ thuật riêng</td><td>4</td></tr>
+</table>
+
+<h3>Thêm pack mới</h3>
+<ol>
+  <li>Sao chép <code>packs/_template/</code> thành <code>packs/&lt;pack_id&gt;/</code>, ví dụ <code>packs/dc-evpn-vxlan/</code>.</li>
+  <li>Điền 6 file từ design guide chính thức của vendor và kinh nghiệm dự án cũ. Chỉ ghi URL đã kiểm chứng.</li>
+  <li>Duyệt nội dung, đặt <code>pack_version</code> và <code>last_reviewed</code>.</li>
+</ol>
+
+<h3>Chưa có pack thì sao?</h3>
+<p>Quy trình vẫn chạy. Agent 0 ghi domain vào <code>pack_missing</code>; Agent 2 tự suy ra danh mục quyết định (<code>origin: derived</code>) và viết Pack Update Proposal. Sau dự án, chạy <code>/network-design pack-update</code> để biến đề xuất thành pack mới v1.0.</p>
+
+<h3>Thư viện pack hiện có</h3>
+<table>
+  <tr><th>Pack</th><th>Trạng thái</th></tr>
+  <tr><td><code>_template</code></td><td><span class="tag">mẫu</span> 6 file rỗng để sao chép</td></tr>
+  <tr><td><code>common-mgmt-ops</code></td><td><span class="tag">v0.1</span> OOB, AAA, NTP/PTP, logging, telemetry, automation; luôn nạp</td></tr>
+</table>
+<p>Các pack đề xuất khác (<code>sp-core-sr</code>, <code>sp-services-vpn</code>, <code>dc-evpn-vxlan</code>, <code>dc-vmware-nsx</code>, <code>dc-dci</code>…) cần được viết thêm.</p>
+
+<h2 id="faq">10. Câu hỏi thường gặp</h2>
+<h3>Gõ <code>/network-design</code> không thấy lệnh?</h3>
+<p>Mở session Claude Code mới tại thư mục <code>Network-Design</code>. Skill và agent chỉ được nạp khi session bắt đầu.</p>
+<h3>Agent 1 báo tài liệu <code>login_required</code>?</h3>
+<p>Tải tài liệu bằng tài khoản vendor của bạn, đặt vào <code>00-input/internal/</code>, rồi gõ <code>continue</code>.</p>
+<h3>Muốn sửa một decision sau Gate 1?</h3>
+<p>Nói với agent quản lý, ví dụ “đổi DD-04 sang phương án B, lý do …”. Agent 2 cập nhật Decision Log, bạn duyệt lại, rồi Agent 3 viết lại phần liên quan.</p>
+<h3>Review lặp quá 3 vòng?</h3>
+<p>Agent quản lý dừng và trình các comment còn lại. Bạn chọn sửa tay, chấp nhận rủi ro, hoặc cho thêm một vòng.</p>
+<h3>Có gọi trực tiếp từng agent được không?</h3>
+<p>Được, ví dụ “dùng nd-design-reviewer review projects/dc-hanoi”. Tuy vậy khi gọi trực tiếp, không có gate và <code>state.yaml</code> không được cập nhật. Nên đi qua <code>/network-design</code>.</p>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,63 @@
+project: "vnpt-srv6"
+phase: HLD            # HLD | Slide | LLD
+document: HLD         # HLD | Slide | LLD
+created: "2026-12-19"
+step: released-v0.1   # agent0 | gate0 | agent1 | agent2 | gate1 | agent3 | agent4 | gate2 | done
+review_round: 1      # tối đa 3
+architect_notes: "Thông tin chưa rõ phải hỏi lại kiến trúc sư, không tự ra quyết định. IP plan do thiết kế đề xuất. Giải pháp kết nối 2 domain phải lấy từ tài liệu official Cisco."
+gate0_answers:
+  - {question_id: Q-01, answer: "Greenfield SRv6 uSID (giải quyết X-01)"}
+  - {question_id: Q-02, answer: "VN-2 ngoài phạm vi; chỉ ghi điểm handoff tại AGG (giải quyết X-02)"}
+  - {question_id: Q-03, answer: "Mobile backhaul L3VPN, L2VPN/EVPN, L3VPN cho doanh nghiệp. Không có Internet."}
+  - {question_id: Q-06, answer: "Cả ba: IGP + TI-LFA, Flex-Algo (low-latency/disjoint), SR-TE ODN qua SR-PCE/Crosswork. Chưa có thời gian hội tụ mục tiêu."}
+  - {question_id: Q-07, answer: "Timing (PTP/SyncE) ngoài phạm vi HLD"}
+  - {question_id: PACK, answer: "Viết pack sp-core-sr trước, kiến trúc sư duyệt rồi mới chạy Agent 1"}
+  - {question_id: PACK-APPROVAL, answer: "Kiến trúc sư đồng ý pack sp-core-sr v0.1"}
+  - {question_id: Q-04, answer: "ASR 9010 với line card Lightspeed-Plus (5th gen); CSG là N540X-16Z8Q2C-D; IOS-XR 24.2.21 cố định cho cả hai (giải quyết X-03)"}
+  - {question_id: Q-05/A-01, answer: "Số lượng trong sơ đồ là đại diện; thiết kế theo đúng mô hình này (2 AGG, 7 uPE gồm 2 uPE biên, 2 CSG)"}
+  - {question_id: A-02, answer: "Đúng – 2 ring dùng chung 2 AGG"}
+  - {question_id: A-03, answer: "Đúng – ring CSG khép tại 2 uPE biên; uPE biên là node border thuộc cả 2 domain"}
+  - {question_id: A-04, answer: "Đúng – mọi AGG và uPE là ASR 9010; mọi CSG là N540X-16Z8Q2C-D"}
+  - {question_id: A-06, answer: "Đúng – 2 domain là 2 miền IS-IS riêng biệt, cần giải pháp liên domain"}
+  - {question_id: A-08, answer: "Tự thiết kế IP plan, dùng khối IPv6 ULA làm ví dụ"}
+  - {question_id: Q-16, answer: "HLD lượt này chỉ làm transport SRv6; phần dịch vụ (Mobile backhaul L3VPN, L2VPN/EVPN, L3VPN doanh nghiệp) chỉ nêu nguyên tắc, thiết kế chi tiết ở lượt sau. Không viết pack sp-services-vpn lúc này."}
+  - {question_id: MEDIUM, answer: "Các câu Medium/Low (Q-08..Q-15, Q-17..Q-21) không chặn Gate 0; HLD ghi TBD hoặc nêu tiêu chí, Agent 2 đưa vào câu hỏi mở ở Gate 1."}
+gate1_answers:
+  - {question_id: Q-22, answer: "Link giữa 2 uPE biên tham gia cả 2 instance (AGG-ACC và CELL-SITE); ring CSG khép kín trong CELL-SITE"}
+  - {question_id: Q-23, answer: "Disjoint kết hợp: Flex-Algo dual-plane (129/130) + SR-PCE cho disjoint giữa head-end; ghi rủi ro R-14"}
+  - {question_id: Q-24, answer: "Loopback ở khối địa chỉ riêng, ngoài locator"}
+  - {question_id: Q-25, answer: "Mỗi IS-IS instance chạy Level-2-only"}
+  - {question_id: Q-26, answer: "Có link trực tiếp AGG-1 ↔ AGG-2 (trong instance AGG-ACC)"}
+  - {question_id: Q-27, answer: "Quảng bá locator uPE biên trong CELL-SITE theo khuyến nghị CST (S-01) và DD-05"}
+  - {question_id: Q-30, answer: "Có PoC/lab trước LLD; HLD ghi PoC là điều kiện trước LLD kèm danh sách test (R-02, R-03, các điểm chỉ dựa trên INT-01)"}
+  - {question_id: Q-28/Q-29/Q-31, answer: "Chưa trả lời – giữ là rủi ro/câu hỏi xác minh với Cisco và đưa vào danh sách test PoC"}
+gate1_decisions:      # [{decision_id: DD-01, status: approved | rejected, note: ""}]
+  - {decision_id: "DD-01..DD-10, DD-12, DD-13, DD-14", status: approved, note: "Kiến trúc sư approve cả 13 decision proposed, kèm tinh chỉnh theo gate1_answers"}
+  - {decision_id: "DD-11, DD-15..DD-21", status: approved, note: "Approve ở mức tiêu chí/TBD, không research thêm; ghi rủi ro trong chương 14"}
+review1_answers:
+  - {comment_id: RC-02, answer: "Biện pháp giảm thiểu + PoC: Agent 2 đề xuất cơ chế có nguồn (vd IS-IS Partition Detection), thêm rủi ro và test PoC; decision mới/đổi cần kiến trúc sư duyệt"}
+  - {comment_id: RC-03, answer: "Chỉ dùng SR-PCE cho disjoint: bỏ Flex-Algo 129/130 (thay đổi DD-09 đã approved, theo quyết định kiến trúc sư); Flex-Algo 128 low-latency giữ nguyên"}
+  - {comment_id: RC-04, answer: "Section 11.6 giữ TBD, thêm một rủi ro mới"}
+  - {comment_id: Q-27, answer: "Đồng ý cách hiểu của Agent 2 (DD-05 mục e, R-17)"}
+  - {comment_id: RC-01, answer: "Agent 2 xử lý: thêm khối địa chỉ + policy cho PCE/RR, nêu address family PCEP là rủi ro chặn (gắn Q-14) và test PoC"}
+accepted_risks: []   # [{comment_id: RC-xx, note: "", accepted_by: ""}]
+baseline: ""          # vd 04-document/HLD_v1.0.md
+history:
+  - {date: "2026-12-19", step: new, note: "Tạo dự án, phase HLD. Chờ tài liệu input trong 00-input/."}
+  - {date: "2026-12-19", step: agent0, note: "12 yêu cầu (7 FR, 5 CON), 8 assumptions, 3 conflicts, 7 câu High. Pack: common-mgmt-ops; pack_missing: SP transport/SR, dịch vụ trên SRv6, IP plan SRv6."}
+  - {date: "2026-12-19", step: gate0, note: "Chờ kiến trúc sư trả lời Q-01..Q-07 và quyết định về pack."}
+  - {date: "2026-12-19", step: gate0, note: "Đã trả lời Q-01,02,03,06,07, PACK. Đã viết nháp packs/sp-core-sr v0.1, chờ duyệt. Còn mở: Q-04, Q-05, A-01..A-06, A-08."}
+  - {date: "2026-12-19", step: agent0, note: "Agent 0 cập nhật Brief: 16 FR, 12 CON; packs sp-core-sr + common-mgmt-ops; thiếu sp-services-vpn. Còn 1 câu High Q-16, 10 Medium, 3 Low."}
+  - {date: "2026-12-19", step: gate0, note: "QUA GATE 0. Q-16: HLD chỉ transport, dịch vụ nêu nguyên tắc. Câu Medium để TBD. Packs: sp-core-sr v0.1, common-mgmt-ops v0.1."}
+  - {date: "2026-12-19", step: agent1, note: "Source Registry: 27 nguồn (20 A, 5 B, 2 C). Thiết kế tham chiếu liên domain (CST SRv6) trên xrdocs.io = tier C. ASR9K SRv6-TE chỉ PCE-delegated. SRv6-TE/ODN trên N540X chưa rõ. Feature Navigator cần tra tay."}
+  - {date: "2026-12-19", step: agent1, note: "Kiến trúc sư: xrdocs.io = tier A (đã thêm vào common/whitelist.yaml); S-01, S-02 coi là tier A. Chờ kiến trúc sư tra Feature Navigator cho N540X-16Z8Q2C-D và ASR 9000 @24.2.21, đặt kết quả vào 00-input/internal/ trước khi chạy Agent 2."}
+  - {date: "2026-12-19", step: agent1, note: "Kiến trúc sư xác nhận qua Feature Navigator: cả 2 platform hỗ trợ uSID F3216, TI-LFA, Flex-Algo, SRv6-TE/ODN, IS-IS multi-instance, uDT46/EVPN ELAN; LC ASR 9010 là gen 5. Ghi tại 00-input/internal/feature-support-confirmation.md (tier internal). Gap còn lại: chạy tiếp, ghi rủi ro."}
+  - {date: "2026-12-19", step: agent2, note: "Outline + 21 decision (13 proposed, 8 needs_evidence; 2 REQD, 3 RCMD, 16 PROJECT). Must chưa map decision: CON-05 (loại tài liệu). Câu hỏi Gate 1: Q-22..Q-32."}
+  - {date: "2026-12-19", step: gate1, note: "Chờ kiến trúc sư duyệt decision và trả lời Q-22..Q-31."}
+  - {date: "2026-12-19", step: agent2, note: "Agent 2 đưa gate1_answers vào DD-03..10, DD-11, DD-15..21; outline thêm 13.2 PoC-01..10; rủi ro R-21..R-27. Không decision mới."}
+  - {date: "2026-12-19", step: gate1, note: "QUA GATE 1. 21/21 decision approved theo kiến trúc sư (8 ở mức tiêu chí/TBD). Q-32 hoãn (không research thêm). Cần kiến trúc sư xác nhận cách hiểu Q-27 của Agent 2 (DD-05 mục e, R-17) ở Gate 2."}
+  - {date: "2026-12-19", step: agent3, note: "HLD_v0.1.md: 15 chương, 47 bảng, 10 sơ đồ Mermaid. Đề xuất bổ sung P-01..P-10 cho Agent 2."}
+  - {date: "2026-12-19", step: agent4, note: "Review vòng 1: REVISE – 0 Critical, 4 Major (RC-01..04 → agent2), 12 Minor. agent1: RC-05, RC-06; agent2: RC-01..04, RC-12, RC-13; agent3: RC-07..11, RC-14..16."}
+  - {date: "2026-12-19", step: agent1, note: "Vòng sửa 1: Agent 1 xử lý RC-05, RC-06 + đăng ký S-R-01..05, INT-01. Song song hỏi kiến trúc sư hướng xử lý RC-01, RC-02, RC-04, Q-27."}
+  - {date: "2026-12-19", step: released-v0.1, note: "Kiến trúc sư dừng Agent 1 và dừng vòng review; yêu cầu xuất bản HLD_v0.1 trước. HLD_v0.1 phát hành dạng bản nháp, CHƯA qua Gate 2 (review v1 = REVISE, 4 Major RC-01..04 và 12 Minor chưa xử lý). review1_answers giữ lại để dùng khi tiếp tục vòng sửa."}
+  - {date: "2026-12-19", step: released-v0.1, note: "Tạo 04-document/HLD_v0.1.html (sơ đồ Mermaid nhúng, banner bản nháp) và artifact claude.ai riêng tư: https://claude.ai/artifact/6ftxLaZQ74oRHZSHtXj4jz"}

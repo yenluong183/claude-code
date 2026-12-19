@@ -1,0 +1,21 @@
+%% SR-D-04a – Luồng end-to-end giữa domain, Algo 0 (logical) – HLD v0.1, section 7.1 (tham chiếu 6.1.5, 6.1.8)
+%% Nguồn: DD-05, DD-02, DD-06; S-03-E13 (longest-prefix-match). Địa chỉ là ví dụ ULA (DD-06).
+flowchart LR
+  CSG1["CSG-1 (head-end)<br/>encap SRv6: DA = uSID locator đích"]
+  UPEB["UPEB-1 hoặc UPEB-2<br/>forward theo longest-prefix-match"]
+  ACC["Instance AGG-ACC<br/>(ring ngoài / ring trong)"]
+  PE["PE đích: UPE-x hoặc AGG-x<br/>locator trong fdbb:0:100::/40"]
+
+  CSG1 -->|"1. trong CELL-SITE: đi theo summary AGG-ACC fdbb:0:100::/40 do 2 UPEB quảng bá"| UPEB
+  UPEB -->|"2. trong AGG-ACC: route cụ thể /48 của PE đích"| ACC
+  ACC -->|"3. tới PE đích, xử lý SID dịch vụ (nguyên tắc – 6.1.8)"| PE
+  PE -.->|"chiều ngược: theo summary CELL-SITE fdbb:0:200::/40 do 2 UPEB quảng bá vào AGG-ACC"| CSG1
+
+  classDef upe fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef upeb fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef dom fill:#f5f5f5,color:#333,stroke:#999;
+  class CSG1 csg;
+  class UPEB upeb;
+  class PE upe;
+  class ACC dom;

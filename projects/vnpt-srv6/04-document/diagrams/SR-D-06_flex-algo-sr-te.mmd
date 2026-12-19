@@ -1,0 +1,54 @@
+%% SR-D-06 – Flex-Algo / SR-TE (logical) – HLD v0.1, section 6.1.7 / 7.2
+%% Nguồn: DD-08, DD-09 (Gate 1 Q-23), DD-10. Sản phẩm và vị trí SR-PCE: TBD (Q-18).
+%% Gán màu từng link cho plane A/B: LLD. Giá trị color dịch vụ: LLD.
+flowchart TB
+  subgraph ALGO["Topology theo algorithm – FAD giống hệt trên mọi node của 2 instance"]
+    A0["Algo 0 – IGP metric<br/>toàn bộ topology – lưu lượng mặc định"]
+    A128["Flex-Algo 128 – metric delay<br/>toàn bộ topology – low-latency<br/>đo delay mọi link (R-09, Q-28)"]
+    A129["Flex-Algo 129 – affinity<br/>plane A: link màu nửa ring A"]
+    A130["Flex-Algo 130 – affinity<br/>plane B: link màu nửa ring B"]
+    RULE["Quy tắc tô màu: 2 nửa ring ở cả 2 domain;<br/>xét link AGG-1 - AGG-2 và UPEB-1 - UPEB-2 (dùng chung làm giảm disjoint);<br/>mỗi plane liên thông qua ranh giới qua UPEB khác nhau"]
+    A129 -.- RULE
+    A130 -.- RULE
+  end
+
+  subgraph CPL["Control plane SR-TE (vị trí TBD)"]
+    PCE1["SR-PCE-1"]
+    PCE2["SR-PCE-2"]
+  end
+
+  subgraph AAI["Instance AGG-ACC"]
+    AGG12["AGG-1, AGG-2<br/>(node cấp BGP-LS – đề xuất)"]
+    UPEX["uPE (head-end)"]
+  end
+  subgraph CSI["Instance CELL-SITE"]
+    UPEB12["UPEB-1, UPEB-2<br/>(node cấp BGP-LS – đề xuất)"]
+    CSGX["CSG-1, CSG-2 (head-end)"]
+  end
+
+  AGG12 -->|"BGP-LS instance-id AGG-ACC"| PCE1
+  AGG12 -->|"BGP-LS instance-id AGG-ACC"| PCE2
+  UPEB12 -->|"BGP-LS instance-id CELL-SITE"| PCE1
+  UPEB12 -->|"BGP-LS instance-id CELL-SITE"| PCE2
+  CSGX -.->|"PCEP – PCE-delegated"| PCE1
+  UPEX -.->|"PCEP – PCE-delegated"| PCE1
+  CSGX -.->|"PCEP"| PCE2
+  UPEX -.->|"PCEP"| PCE2
+
+  STEER["Steering theo color:<br/>low-latency: AS tới Flex-Algo 128<br/>low-latency có ràng buộc E2E bổ sung: ODN qua SR-PCE<br/>disjoint cặp dịch vụ: plane 129 / 130<br/>disjoint giữa head-end khác nhau: ODN qua SR-PCE"]
+  CPL -.- STEER
+
+  classDef agg fill:#7b3a10,color:#fff,stroke:#333;
+  classDef upe fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef upeb fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef cp fill:#eeeeee,color:#333,stroke:#666,stroke-dasharray: 4 3;
+  classDef note fill:#fffbe6,color:#333,stroke:#c9a800;
+  classDef algo fill:#f5f5f5,color:#333,stroke:#999;
+  class AGG12 agg;
+  class UPEX upe;
+  class UPEB12 upeb;
+  class CSGX csg;
+  class PCE1,PCE2 cp;
+  class RULE,STEER note;
+  class A0,A128,A129,A130 algo;

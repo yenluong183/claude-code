@@ -1,0 +1,6 @@
+questions:
+  - {id: MGMT-IQ-01, question: "Có mạng OOB riêng không? Kết nối console/OOB tới từng site thế nào?", blocks_decision: true, related_decisions: [MGMT-DC-01]}
+  - {id: MGMT-IQ-02, question: "Hệ thống AAA hiện có (TACACS+/RADIUS, máy chủ, tích hợp directory)?", blocks_decision: true, related_decisions: [MGMT-DC-02]}
+  - {id: MGMT-IQ-03, question: "Nguồn thời gian: NTP server nội bộ, GNSS, có yêu cầu PTP không?", blocks_decision: true, related_decisions: [MGMT-DC-03]}
+  - {id: MGMT-IQ-04, question: "Hệ thống giám sát/logging hiện có và yêu cầu lưu log?", blocks_decision: false, related_decisions: [MGMT-DC-04]}
+  - {id: MGMT-IQ-05, question: "Mức tự động hóa mong muốn và công cụ đội vận hành đang dùng?", blocks_decision: false, related_decisions: [MGMT-DC-05]}

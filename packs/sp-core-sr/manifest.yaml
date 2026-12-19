@@ -1,0 +1,14 @@
+pack_id: sp-core-sr
+name: "SP transport Segment Routing (SR-MPLS / SRv6)"
+pack_version: 0.1        # đã được kiến trúc sư duyệt 2026-12-19 để dùng thử (dự án vnpt-srv6)
+owner: ""
+last_reviewed: "2026-12-19"
+scope: "IGP (IS-IS/OSPF), SR-MPLS, SRv6 (full SID/uSID), TI-LFA, Flex-Algo, SR-TE/ODN/SR-PCE, kết nối nhiều IGP domain, cấu trúc core/aggregation/access"
+applies_to:
+  vendors: [cisco-iosxr, juniper-junos, nokia-sros, huawei-vrp]
+  product_versions: {}
+detect_keywords: [segment routing, sr-mpls, srv6, usid, micro-sid, locator, is-is, isis, ospf, ti-lfa, flex-algo, flexible algorithm, sr-te, odn, sr-pce, pce, core, aggregation, access ring, multi-domain, inter-domain, csg, cell-site]
+related_packs: [sp-services-vpn, sp-mobile-transport, common-mgmt-ops]
+out_of_scope:
+  - "Dịch vụ L3VPN/L2VPN/EVPN chạy trên transport → pack sp-services-vpn"
+  - "Timing PTP/SyncE, slicing 5G → pack sp-mobile-transport"

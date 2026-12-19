@@ -1,0 +1,13 @@
+# Agent 0 đọc file này để nhận diện domain
+pack_id: ""
+name: ""
+pack_version: 0.1
+owner: ""
+last_reviewed: "YYYY-MM-DD"
+scope: ""
+applies_to:
+  vendors: []
+  product_versions: {}
+detect_keywords: []
+related_packs: []
+out_of_scope: []

@@ -1,0 +1,10 @@
+# Agent 1, Agent 4 – whitelist tài liệu chính thức của domain
+# Chỉ ghi URL đã kiểm chứng.
+sources:
+  - key: ""           # tham chiếu dạng sources.yaml#<key>
+    title: ""
+    vendor: ""
+    doc_type: validated-design | design-guide | config-guide | release-notes | scalability | kb | standard
+    version: ""
+    url: ""
+    tier: A | B | C

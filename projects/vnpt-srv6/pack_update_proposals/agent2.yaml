@@ -1,0 +1,253 @@
+# Pack Update Proposals – Agent 2 (vnpt-srv6, HLD lượt 1, 2026-12-19)
+# Đề xuất – KHÔNG sửa file pack. Kiến trúc sư duyệt rồi mới cập nhật pack.
+
+proposals:
+  # =====================================================================
+  # sp-core-sr – sources.yaml (từ pack_source_updates trong Source Registry)
+  # =====================================================================
+  - pack_id: sp-core-sr
+    type: source
+    content:
+      key: cisco-xr-srv6-config-guide
+      action: "điền url theo platform + train release (thay url rỗng)"
+      verified_urls:
+        - {platform: "ASR 9000", version: "IOS XR 24.1.x-24.4.x", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-srv6-micro-sid.html"}
+        - {platform: "ASR 9000", version: "IOS XR 24.1.x-24.4.x", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-srv6-traffic-engineering.html"}
+        - {platform: "NCS 540", version: "IOS XR 24.1.x-24.4.x", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configure-segment-routing-over-ipv6.html"}
+      tier: A
+    reason: "URL đã được Agent 1 kiểm chứng (S-03, S-04, S-10). Ghi theo platform + train; release khác phải tra lại."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: source
+    content:
+      key: cisco-xr-sr-config-guide
+      action: "điền url sách SR theo platform"
+      verified_urls:
+        - {platform: "ASR 9000", version: "IOS XR 24.1.x-24.4.x", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx.html"}
+        - {platform: "NCS 540", version: "IOS XR 24.1.x-24.4.x", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540.html"}
+      tier: A
+    reason: "Nguồn cho IS-IS SR, TI-LFA, Flex-Algo, SR-TE, SR-PCE (S-05..S-08, S-11..S-14)."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: source
+    content:
+      key: cisco-xr-routing-config-guide
+      action: "thêm key mới"
+      title: "Routing Configuration Guide (IOS XR) – Implementing IS-IS (multi-instance, redistribution, route tag)"
+      vendor: Cisco
+      doc_type: config-guide
+      verified_urls:
+        - {platform: "ASR 9000", version: "IOS XR 24.1.x-24.4.x", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/routing/configuration/guide/b-routing-cg-asr9000-24xx.html"}
+        - {platform: "NCS 540", version: "IOS XR 24.1.x-24.4.x", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/routing/24xx/b-routing-cg-24xx-ncs540.html"}
+      tier: A
+    reason: "SR-DC-03 và SR-DC-05 dựa vào multi-instance IS-IS và redistribution giữa instance (S-09, S-15) – không thuộc sách SR."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: source
+    content:
+      key: cisco-xr-release-notes
+      action: "lưu URL trang danh mục release notes (bền); URL release cụ thể để ở registry dự án"
+      verified_urls:
+        - {platform: "ASR 9000 (danh mục)", url: "https://www.cisco.com/c/en/us/support/routers/asr-9000-series-aggregation-services-routers/products-release-notes-list.html"}
+        - {platform: "NCS 540 (danh mục)", url: "https://www.cisco.com/c/en/us/support/routers/network-convergence-system-540-series-routers/products-release-notes-list.html"}
+      examples_project:
+        - {platform: "ASR 9000", version: "24.2.21", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/general/release/notes/b-release-notes-asr9000-r24221.html"}
+        - {platform: "NCS 540", version: "24.2.21", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/release-notes/24xx/b-release-notes-ncs540-r24221.html"}
+        - {platform: "NCS 540", version: "24.2.1", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/release-notes/24xx/b-release-notes-ncs540-r2421.html"}
+      tier: A
+    reason: "Theo đề xuất của Agent 1 (pack_source_updates)."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: source
+    content:
+      key: cisco-feature-navigator
+      action: "điền url và ghi chú cách dùng"
+      url: "https://cfnng.cisco.com/"
+      note: "Ứng dụng JavaScript, không trích tự động; người dùng tra thủ công và lưu bản export vào 00-input/internal/ (tier internal)."
+      tier: A
+    reason: "Agent 1 không trích được (S-22); dự án vnpt-srv6 phải dùng xác nhận thủ công của kiến trúc sư (INT-01)."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: source
+    content:
+      key: cisco-converged-sdn-transport
+      action: "điền url; giữ tier A (xrdocs.io đã vào whitelist tier A ngày 2026-12-19)"
+      verified_urls:
+        - {title: "CST SRv6 Transport High Level Design (1.0, IOS-XR 7.8.1)", url: "https://xrdocs.io/design/blogs/latest-converged-sdn-transport-srv6"}
+        - {title: "CST Implementation Guide 5.0 (SR-MPLS, IOS-XR 7.5.2)", url: "https://xrdocs.io/design/blogs/latest-converged-sdn-transport-ig"}
+      tier: A
+      note: "Ghi version kiểm chứng của thiết kế tham chiếu; khi release dự án khác phải ghi version_match partial."
+    reason: "Nguồn chính cho SR-DC-05 (liên domain SRv6). Kiến trúc sư đã duyệt tier A."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: source
+    content:
+      key: rfc9800
+      action: "thay key draft-srv6-compression"
+      title: "RFC 9800 – Compressed SRv6 Segment List Encoding"
+      url: "https://www.rfc-editor.org/rfc/rfc9800.html"
+      tier: B
+    reason: "Draft đã thành RFC 9800 (06/2025, Standards Track) – S-25."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: source
+    content:
+      key: rfc9855
+      action: "thay key draft-rtgwg-ti-lfa"
+      title: "RFC 9855 – Topology Independent Fast Reroute Using Segment Routing"
+      url: "https://www.rfc-editor.org/rfc/rfc9855.html"
+      tier: B
+    reason: "Draft đã thành RFC 9855 (10/2025, Standards Track) – S-26."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: source
+    content:
+      key: rfc9929
+      action: "thêm key mới"
+      title: "RFC 9929 – IGP Unreachable Prefix Announcement"
+      url: "https://www.rfc-editor.org/rfc/rfc9929.html"
+      tier: B
+    reason: "UPA là thành phần của giải pháp summarization liên domain SRv6 (S-27, DD-05)."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: source
+    content:
+      key: cisco-srv6-design-best-practices
+      action: "thêm key mới"
+      title: "Cisco TechNote 220485 – SRv6 Design and Migration Best Practices"
+      url: "https://www.cisco.com/c/en/us/support/docs/ip/ipv6-routing/220485-configure-design-and-migration-best-prac.html"
+      tier: A
+    reason: "Hữu ích cho locator plan/ULA, summarization (S-19, DD-06)."
+    project: vnpt-srv6
+
+  # =====================================================================
+  # sp-core-sr – decision catalog / intake / HLD section
+  # =====================================================================
+  - pack_id: sp-core-sr
+    type: decision
+    content:
+      catalog_ref: SR-DC-08
+      change: "Tách SR-DC-08 thành 2 mục: SR-DC-08a Flex-Algo SLA (low-latency, metric delay/TE) và SR-DC-08b đường disjoint (Flex-Algo dual-plane affinity / SR-PCE disjoint / kết hợp)."
+      criteria_add: ["topology ring: plane disjoint mất backup TI-LFA trong plane", "disjoint giữa head-end khác nhau cần PCE", "hỗ trợ đo delay link trên platform nhỏ nhất"]
+    reason: "Dự án vnpt-srv6 cần 2 decision riêng (DD-08, DD-09); trade-off disjoint trên ring không có trong catalog."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: decision
+    content:
+      catalog_ref: SR-DC-05
+      criteria_add:
+        - "cách quảng bá locator/loopback riêng của node border trong domain kề"
+        - "reachability loopback liên domain cho BGP overlay/PCEP"
+        - "chống loop khi redistribution 2 chiều tại nhiều node border (route-policy + tag)"
+        - "UPA để phát hiện lỗi PE đích sau summary"
+      default_hint_add: "Với SRv6 multi-instance IS-IS: tham chiếu Cisco CST SRv6 (summary locator theo algorithm + redistribution có policy/tag + UPA)."
+    reason: "Các tiêu chí này quyết định tính đúng đắn của DD-05 nhưng chưa có trong catalog."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: decision
+    content:
+      new_id: SR-DC-13
+      topic: "Bảo vệ biên SRv6 và control plane"
+      options: ["không lọc (dựa vào ULA)", "lọc đích khối SRv6/loopback/link tại biên + LPTS/CoPP", "kết hợp lọc biên + xác thực IGP/BGP"]
+      criteria: ["số điểm biên ra mạng ngoài", "giới hạn ACL + SRv6 cùng tồn tại trên platform", "yêu cầu bảo mật của khách hàng"]
+      related_requirements: [security]
+    reason: "Dự án phải tự lập decision derived DD-16; pack chưa có mục bảo mật SRv6."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: intake_question
+    content:
+      new_id: SR-IQ-11
+      question: "PID line card / RSP (ASR 9000) và PID chính xác thiết bị access; có bản export Feature Navigator cho release dự án không?"
+    reason: "Hỗ trợ SRv6 trên ASR 9000 ghi theo thế hệ line card; Feature Navigator không trích tự động (S-03-E01, S-22, INT-01)."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: intake_question
+    content:
+      new_id: SR-IQ-12
+      question: "Có dữ liệu SRLG (cáp/duct chung) và có link trực tiếp giữa cặp AGG không? Có chấp nhận bật đo delay link trên mọi link không?"
+    reason: "Cần cho SR-DC-07 (SRLG), SR-DC-04 (ring closure) và SR-DC-08 (metric delay) – phát sinh Q-15, Q-26, Q-28."
+    project: vnpt-srv6
+
+  - pack_id: sp-core-sr
+    type: hld_section
+    content:
+      section: "6.x.11 Bảo vệ biên SRv6 (SR-DC-13) – hoặc chèn vào chương 8"
+      diagram_add: {id: SR-D-07, name: "Bảng/hình hành vi khi lỗi node border", type: logical}
+    reason: "SR-RC-04 yêu cầu mô tả hành vi lỗi node border; chưa có sơ đồ bắt buộc tương ứng."
+    project: vnpt-srv6
+
+  # =====================================================================
+  # Pack mới – dịch vụ trên SRv6 (pack_missing)
+  # =====================================================================
+  - pack_id: "NEW:sp-services-vpn"
+    type: decision
+    content:
+      proposed_catalog:
+        - {id: SVC-DC-01, topic: "Behavior SRv6 cho L3VPN", options: ["uDT4/uDT6 per-VRF", "uDT46 per-VRF", "per-CE (uDX4/uDX6)"]}
+        - {id: SVC-DC-02, topic: "Behavior SRv6 cho EVPN", options: ["VPWS uDX2", "ELAN uDT2U/uDT2M", "EVPN multihoming single-active/all-active"]}
+        - {id: SVC-DC-03, topic: "Route Reflector cho overlay", options: ["RR out-of-path (vRR)", "RR in-path trên AGG", "RR phân cấp"], note: "chuyển SR-DC-10 từ sp-core-sr sang đây hoặc tham chiếu chéo"}
+        - {id: SVC-DC-04, topic: "Locator nguồn của SID dịch vụ và steering", options: ["Algo 0", "Flex-Algo theo SLA", "ODN color"]}
+        - {id: SVC-DC-05, topic: "Số AS, RD/RT, quy hoạch VRF/EVI", options: []}
+        - {id: SVC-DC-06, topic: "Handoff dịch vụ ra mạng ngoài (mobile core, PE ngoài)", options: ["Option A", "Option B/C", "ngoài phạm vi"]}
+    reason: "FR-09, FR-10, FR-11 (Must) chỉ được đáp ứng ở mức nguyên tắc (DD-14 derived, DD-11 needs_evidence). Cần pack để thiết kế lượt sau."
+    project: vnpt-srv6
+
+  - pack_id: "NEW:sp-services-vpn"
+    type: intake_question
+    content:
+      questions:
+        - "Số VRF/EVI mỗi loại dịch vụ, dual-stack hay không"
+        - "Loại EVPN (VPWS/ELAN), yêu cầu multihoming"
+        - "Điểm cuối dịch vụ ngoài phạm vi và phương thức handoff"
+        - "MTU dịch vụ lớn nhất"
+        - "Yêu cầu SLA theo dịch vụ (ánh xạ color)"
+    reason: "Q-20, Q-21, Q-19 của vnpt-srv6."
+    project: vnpt-srv6
+
+  - pack_id: "NEW:sp-services-vpn"
+    type: source
+    content:
+      candidates:
+        - {key: rfc9252, title: "RFC 9252 – BGP Overlay Services Based on SRv6", url: "https://www.rfc-editor.org/rfc/rfc9252", tier: B}
+        - {key: cisco-xr-srv6-services, title: "Chương SRv6 Services (L3VPN, EVPN) trong SR Configuration Guide theo platform", url: "", tier: A, note: "Agent 1 kiểm chứng"}
+    reason: "DD-11 needs_evidence vì Source Registry chưa có nguồn RR/BGP SRv6 services."
+    project: vnpt-srv6
+
+  - pack_id: "NEW:sp-services-vpn"
+    type: hld_section
+    content:
+      insert_point: "chương 6 – một chương riêng 'Thiết kế dịch vụ trên SRv6'"
+      sections: ["L3VPN", "EVPN VPWS/ELAN", "BGP overlay và RR", "Steering theo SLA", "Handoff dịch vụ"]
+    reason: "HLD vnpt-srv6 hiện chỉ có 6.1.8 ở mức nguyên tắc."
+    project: vnpt-srv6
+
+  # =====================================================================
+  # common-mgmt-ops
+  # =====================================================================
+  - pack_id: common-mgmt-ops
+    type: intake_question
+    content:
+      new_id: MGMT-IQ-06
+      question: "Thiết bị access/cell-site có đường OOB không, hay chỉ in-band qua transport? Chấp nhận mất quản trị khi ring bị cô lập?"
+    reason: "Phát sinh rủi ro R-20 (DD-17); câu MGMT-IQ-01 hiện chưa tách site cell-site."
+    project: vnpt-srv6
+
+  - pack_id: common-mgmt-ops
+    type: source
+    content:
+      note: "Bổ sung nguồn vendor (Cisco IOS XR system management / telemetry config guide theo platform) cho MGMT-DC-01..05; hiện pack chỉ có RFC tier B và chưa được trích trong registry dự án."
+    reason: "DD-17..DD-21 đều needs_evidence."
+    project: vnpt-srv6

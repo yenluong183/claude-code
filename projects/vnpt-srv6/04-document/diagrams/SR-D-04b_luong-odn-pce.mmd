@@ -1,0 +1,17 @@
+%% SR-D-04b – Biến thể ODN qua SR-PCE (logical) – HLD v0.1, section 7.3
+%% Nguồn: DD-10, DD-11, DD-14; S-01-E23, S-01-E24, S-04-E03, S-04-E08, S-04-E09, S-04-E10, S-04-E11, S-11-E02.
+%% Sản phẩm/vị trí SR-PCE: TBD (Q-18). RR: TBD (DD-11).
+sequenceDiagram
+  autonumber
+  participant EG as PE đích (egress)
+  participant RR as RR (TBD)
+  participant HE as Head-end (CSG, uPE hoặc AGG)
+  participant PCE as SR-PCE-1 / SR-PCE-2
+  EG->>RR: Quảng bá route dịch vụ BGP kèm color
+  RR->>HE: Phản xạ route có color
+  HE->>HE: Color khớp ODN template, tạo SRv6 policy
+  HE->>PCE: PCEP – delegate tính đường (PCE-delegated)
+  Note over PCE: Topology 2 instance AGG-ACC và CELL-SITE qua BGP-LS, mỗi instance một instance-id
+  PCE->>HE: Segment list uSID liên domain (protected segments)
+  HE->>HE: Cài policy (binding SID uB6), Automated Steering lưu lượng dịch vụ
+  Note over HE,PCE: Mất cả 2 SR-PCE – hành vi policy cần xác minh (R-05, Q-31, PoC-04), fallback Flex-Algo hoặc Algo 0

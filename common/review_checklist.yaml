@@ -1,0 +1,15 @@
+# Checklist review chung – Agent 4
+# Mức độ: Critical (sai kỹ thuật, vi phạm REQD, citation sai)
+#         Major (thiếu nội dung quan trọng, rủi ro HA/scale, lệch Decision Log)
+#         Minor (trình bày, thuật ngữ)
+checks:
+  - {id: GEN-01, item: "Độ phủ yêu cầu", check: "Mọi yêu cầu Must có section và decision đáp ứng", severity_if_fail: Major, applies_to: [HLD, LLD]}
+  - {id: GEN-02, item: "Tuân thủ vendor", check: "Mọi REQD được đáp ứng; RCMD bị bỏ qua có lý do", severity_if_fail: Critical, applies_to: [HLD, LLD]}
+  - {id: GEN-03, item: "Phiên bản và feature", check: "Feature có trên platform và phiên bản đã chọn; tài liệu dẫn chiếu đúng phiên bản", severity_if_fail: Critical, applies_to: [HLD, LLD]}
+  - {id: GEN-04, item: "Sẵn sàng", check: "Không có single point of failure ngoài chủ đích; hành vi khi lỗi được mô tả; đáp ứng SLA", severity_if_fail: Major, applies_to: [HLD, LLD]}
+  - {id: GEN-05, item: "Scale", check: "Con số thiết kế nằm trong giới hạn đã công bố của platform, có dư cho tăng trưởng", severity_if_fail: Major, applies_to: [HLD, LLD]}
+  - {id: GEN-06, item: "Bảo mật", check: "Phân vùng rõ, bảo vệ control plane và management plane", severity_if_fail: Major, applies_to: [HLD, LLD]}
+  - {id: GEN-07, item: "Vận hành", check: "Có giám sát, logging, sao lưu, nâng cấp", severity_if_fail: Major, applies_to: [HLD, LLD]}
+  - {id: GEN-08, item: "Nhất quán", check: "Tên, số liệu, thuật ngữ khớp giữa văn bản, bảng và sơ đồ; khớp Decision Log", severity_if_fail: Major, applies_to: [HLD, Slide, LLD]}
+  - {id: GEN-09, item: "Đúng cấp độ tài liệu", check: "HLD không lẫn dữ liệu LLD; Slide không có nội dung ngoài HLD", severity_if_fail: Major, applies_to: [HLD, Slide, LLD]}
+  - {id: GEN-10, item: "Citation", check: "Mọi tham chiếu tồn tại, đúng nội dung, đúng tier", severity_if_fail: Critical, applies_to: [HLD, Slide, LLD]}

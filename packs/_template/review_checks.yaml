@@ -1,0 +1,7 @@
+# Agent 4 – điểm kiểm tra kỹ thuật riêng của domain
+checks:
+  - id: ""            # <PACK>-RC-01
+    check: ""
+    severity_if_fail: Critical | Major | Minor
+    applies_to: [HLD, LLD]
+    sources: []       # sources.yaml#<key>

@@ -1,0 +1,6 @@
+# Agent 0 – câu hỏi yêu cầu riêng của domain
+questions:
+  - id: ""            # <PACK>-IQ-01
+    question: ""
+    blocks_decision: true | false
+    related_decisions: []   # ID trong decision_catalog

@@ -1,0 +1,1222 @@
+# Source Registry – vnpt-srv6
+# Lượt research 1 (Agent 1 – Research Engineer, 2026-12-19). Phase HLD.
+# Packs: sp-core-sr v0.1, common-mgmt-ops v0.1.
+# Phạm vi theo Gate 0: transport SRv6 (Q-16: dịch vụ chỉ ở mức nguyên tắc -> chỉ kiểm tra có/không SRv6 behavior dịch vụ trên platform).
+# Câu Medium (Q-08..Q-15, Q-17..Q-21) để TBD, không research thay khách hàng.
+#
+# Ghi chú phương pháp:
+# - Mọi URL dưới đây đã được mở bằng WebFetch trong lượt này (hoặc có sẵn trong packs/*/sources.yaml).
+# - Công cụ fetch chỉ cho phép trích nguyên văn đoạn ngắn (<=125 ký tự); quote dưới đây là các đoạn ngắn nguyên văn.
+#   Khi cần đoạn đầy đủ, kiến trúc sư/Agent sau mở đúng section ở URL đã ghi.
+# - Trang cấu hình Cisco 24.x là sách gộp "IOS XR Release 24.1.x, 24.2.x, 24.3.x, 24.4.x": tính năng có
+#   "Release" <= 24.2.1 mới áp dụng cho 24.2.21; tính năng ghi Release 24.3.1/24.4.1 KHÔNG áp dụng.
+# - IOS XR 24.2.21 là service pack: release notes ASR 9000 và NCS 540 đều ghi không có tính năng mới (S-16, S-18).
+# - xrdocs.io (Cisco Converged SDN Transport) do Cisco biên soạn nhưng domain không nằm trong common/whitelist.yaml
+#   (tier A chỉ cisco.com) -> ghi tier C theo quy tắc; các điểm chính đã được đối chiếu với config guide cisco.com (tier A).
+
+sources:
+  # =====================================================================
+  # A. THIẾT KẾ THAM CHIẾU CHO KẾT NỐI 2 MIỀN IS-IS (FR-04, FR-15, CON-03)
+  # =====================================================================
+  - id: S-01
+    title: "Cisco Converged SDN Transport SRv6 Transport High Level Design (CST SRv6 1.0)"
+    vendor: Cisco
+    doc_type: validated-design
+    version: "CST SRv6 1.0 – IOS-XR 7.8.1 (ASR 9000, NCS 5500, NCS 540); Crosswork Network Controller 4.1"
+    version_match: partial
+    version_note: "Thiết kế được kiểm chứng trên IOS-XR 7.8.1, dự án dùng 24.2.21 (mới hơn). Không nêu model N540X-16Z8Q2C-D hay line card ASR 9000 cụ thể. Domain xrdocs.io (Cisco biên soạn, URL gốc xrdocs.github.io chuyển hướng 301 sang xrdocs.io) không thuộc whitelist cisco.com -> tier C; các cơ chế chính (summary-prefix locator, redistribution có policy, UPA, SR-PCE cho ODN SRv6) được đối chiếu với S-03, S-04, S-05, S-06, S-10, S-12. Cần kiến trúc sư xác nhận chấp nhận xrdocs.io là 'tài liệu official Cisco' theo CON-03."
+    published: "2023-03-01"
+    url: "https://xrdocs.io/design/blogs/latest-converged-sdn-transport-srv6"
+    tier: C
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Version table"
+        ref_id: S-01-E01
+        quote: "IOS-XR Routers (ASR 9000, NCS 5500, NCS 540) | 7.8.1"
+        requirement_ids: [CON-01, CON-02, CON-08]
+      - section: "Multi-domain design / IGP"
+        ref_id: S-01-E02
+        quote: "In the CST design we utilize separate IGP instances to segment the network."
+        requirement_ids: [FR-04, FR-15, FR-03]
+      - section: "Multi-domain design / IGP"
+        ref_id: S-01-E03
+        quote: "Each of these IGP domains is assigned a unique instance identifier."
+        requirement_ids: [FR-15]
+      - section: "IS-IS multi-instance (SRv6)"
+        ref_id: S-01-E04
+        quote: "The primary differences are the use of summarization, redistribution between instances, and the use of UPA."
+        requirement_ids: [FR-04, FR-15]
+      - section: "Domain boundary / locator summarization"
+        ref_id: S-01-E05
+        quote: "At each domain boundary the IPv6 locator blocks are summarized and redistributed across adjacent domains."
+        requirement_ids: [FR-04, FR-15, CON-03]
+      - section: "Domain boundary / locator summarization"
+        ref_id: S-01-E06
+        quote: "The end to end redistribution of summary prefixes enabled reachability between any two nodes on the network"
+        requirement_ids: [FR-04]
+      - section: "Summary-prefix configuration (CORE instance)"
+        ref_id: S-01-E07
+        quote: "summary-prefix fccc:1:100::/40 algorithm 128 tag 101 adv-unreachable explicit"
+        requirement_ids: [FR-04, FR-13]
+      - section: "Summary-prefix configuration (ACCESS instance)"
+        ref_id: S-01-E08
+        quote: "summary-prefix fccc::/40 tag 100 adv-unreachable"
+        requirement_ids: [FR-04]
+      - section: "Redistribution between IS-IS instances"
+        ref_id: S-01-E09
+        quote: "Redistribution between IGP instances should always utilize route policies with appropriate prefix-sets or tags"
+        requirement_ids: [FR-04, FR-15]
+      - section: "Redistribution between IS-IS instances"
+        ref_id: S-01-E10
+        quote: "if they are redistributed back into the domain initially distributing them routing loops may occur."
+        requirement_ids: [FR-04, FR-16]
+      - section: "Redistribution between IS-IS instances"
+        ref_id: S-01-E11
+        quote: "redistribute isis CORE route-policy CORE-TO-ACCESS1-SRv6"
+        requirement_ids: [FR-04]
+      - section: "Redistribution between IS-IS instances"
+        ref_id: S-01-E12
+        quote: "UPA prefixes must also be redistributed beyond domain boundaries."
+        requirement_ids: [FR-04, FR-12]
+      - section: "Unreachable Prefix Announcement (UPA)"
+        ref_id: S-01-E13
+        quote: "Summarization hides the state of longer prefixes within the aggregate summary"
+        requirement_ids: [FR-04, FR-12]
+      - section: "Unreachable Prefix Announcement (UPA)"
+        ref_id: S-01-E14
+        quote: "When an ingress PE receives the UPA for an egress PE it can trigger fast switchover to an alternate path,"
+        requirement_ids: [FR-12]
+      - section: "Flexible Algorithm"
+        ref_id: S-01-E15
+        quote: "A flex-algo algorithm can be attached to the summary prefix and used in path computation."
+        requirement_ids: [FR-13, FR-04]
+      - section: "Flexible Algorithm"
+        ref_id: S-01-E16
+        quote: "This allows each domain's SRv6 SIDs to be summarized per flex-algo at the /40 prefix length."
+        requirement_ids: [FR-13, FR-05]
+      - section: "uSID F3216 format"
+        ref_id: S-01-E17
+        quote: "It is required to use a locator prefix length of /48 on all nodes when using the F3216 carrier format."
+        requirement_ids: [FR-08, FR-05]
+      - section: "uSID F3216 format"
+        ref_id: S-01-E18
+        quote: "The CST design supports using SRv6 micro-SID only."
+        requirement_ids: [FR-08]
+      - section: "Locator allocation / addressing plan"
+        ref_id: S-01-E19
+        quote: "It is recommended the parent prefix, such as a /24 be allocated ONLY for SRv6 use."
+        requirement_ids: [FR-05, CON-12]
+      - section: "Locator allocation / addressing plan"
+        ref_id: S-01-E20
+        quote: "The 8-bit domain identifier allows 255 domains, the 8-bit node identifier allows 255 nodes per domain."
+        requirement_ids: [FR-05, CON-12]
+      - section: "Locator allocation / addressing plan"
+        ref_id: S-01-E21
+        quote: "General-use identifier, NCS platforms require this byte be set to 0"
+        requirement_ids: [FR-05, CON-07]
+      - section: "Hardware profile (NCS)"
+        ref_id: S-01-E22
+        quote: "hw-module profile segment-routing srv6 mode micro-segment format f3216"
+        requirement_ids: [FR-08, CON-07]
+      - section: "SR-PCE / ODN"
+        ref_id: S-01-E23
+        quote: "In the 1.0 version of the CST SRv6 design, ODN paths must be computed using SR-PCE."
+        requirement_ids: [FR-14]
+      - section: "SR-PCE / ODN"
+        ref_id: S-01-E24
+        quote: "intra-domain and inter-domain paths."
+        requirement_ids: [FR-14, FR-04]
+      - section: "SR-PCE / path computation"
+        ref_id: S-01-E25
+        quote: "In CST SRv6 1.0 path computation for SRv6-TE Policies requires a path of nodes supporting for SRv6"
+        requirement_ids: [FR-14]
+      - section: "TI-LFA"
+        ref_id: S-01-E26
+        quote: "SRv6 fully supports Topology Independent Loop-Free Alternates ensuring fast traffic protection"
+        requirement_ids: [FR-12]
+      - section: "IS-IS"
+        ref_id: S-01-E27
+        quote: "We do not recommend exceeding 2000 routers in a single IGP domains."
+        requirement_ids: [FR-16]
+
+  - id: S-02
+    title: "Converged SDN Transport Implementation Guide 5.0"
+    vendor: Cisco
+    doc_type: design-guide
+    version: "CST 5.0 – IOS-XR 7.5.2 (NCS 540/5500/560/8000); ASR 9000 7.5.2/7.4.2"
+    version_match: partial
+    version_note: "Hướng dẫn triển khai SR-MPLS (không có phần cấu hình SRv6). Dùng làm tham chiếu cho mô hình node biên chạy 2 tiến trình IS-IS và BGP-LS instance-id cấp topology cho SR-PCE (độc lập data plane). Domain xrdocs.io ngoài whitelist -> tier C; đối chiếu với S-06 (SR-PCE, cisco.com)."
+    published: "2022-07-01"
+    url: "https://xrdocs.io/design/blogs/latest-converged-sdn-transport-ig"
+    tier: C
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "IS-IS router configuration (ABR)"
+        ref_id: S-02-E01
+        quote: "Area border routers run two IGP IS-IS processes (ISIS-ACCESS and ISIS-CORE)."
+        requirement_ids: [FR-15, FR-04]
+      - section: "Area Border Routers (ABRs) IGP topology distribution"
+        ref_id: S-02-E02
+        quote: "Each IS-IS process in the network requires a unique instance-id to identify itself to the PCE."
+        requirement_ids: [FR-14, FR-15]
+      - section: "On Demand Next-Hop (ODN) configuration – IOS-XR"
+        ref_id: S-02-E03
+        quote: "ODN does not require PCEP, but for inter-domain path computation is required."
+        requirement_ids: [FR-14, FR-04]
+
+  - id: S-19
+    title: "SRv6 Design and Migration Best Practices (Cisco TechNote 220485)"
+    vendor: Cisco
+    doc_type: kb
+    version: "Revision 1.0 – không gắn release IOS XR cụ thể"
+    version_match: partial
+    version_note: "TechNote chung về thiết kế SRv6 uSID trên IOS XR; không nêu release, không nêu NCS 540. Phần migration không áp dụng (greenfield). Dùng cho nguyên tắc locator plan/ULA và summarization."
+    published: "2023-06-01"
+    url: "https://www.cisco.com/c/en/us/support/docs/ip/ipv6-routing/220485-configure-design-and-migration-best-prac.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "SRv6 uSID locator design"
+        ref_id: S-19-E01
+        quote: "'F3216' is a format with a 32-bit uSID block and 16-bit uSID IDs."
+        requirement_ids: [FR-08]
+      - section: "Locator / addressing plan"
+        ref_id: S-19-E02
+        quote: "allocated from the private IPv6 Unique Local Address (ULA) address range which starts with FC00:."
+        requirement_ids: [FR-05, CON-12]
+      - section: "Locator / addressing plan"
+        ref_id: S-19-E03
+        quote: "SRv6 locator SIDs to a node can be assigned independently from the IPv6 addressing of that node."
+        requirement_ids: [FR-05]
+      - section: "Summarization"
+        ref_id: S-19-E04
+        quote: "a single summary route can be advertised into the core by each metro."
+        requirement_ids: [FR-04, FR-15]
+      - section: "Summarization"
+        ref_id: S-19-E05
+        quote: "Loopbacks under a locator are reachable via the locator prefix"
+        requirement_ids: [FR-05]
+      - section: "Inter-domain"
+        ref_id: S-19-E06
+        quote: "With SRv6, the operator can set up an E2E tunnel directly based on just plain IPv6 reachability."
+        requirement_ids: [FR-04]
+      - section: "Flex-Algo"
+        ref_id: S-19-E07
+        quote: "For different flex-algorithm, it is recommended to use different locator schemas."
+        requirement_ids: [FR-13, FR-05]
+      - section: "Resiliency"
+        ref_id: S-19-E08
+        quote: "SRv6 TI-LFA (Topology Independent Loop Free Alternate) with Uloop avoidance brings with 100% topology coverage."
+        requirement_ids: [FR-12]
+
+  # =====================================================================
+  # B. ASR 9000 – IOS XR 24.x (AGG, uPE, uPE biên)
+  # =====================================================================
+  - id: S-03
+    title: "Segment Routing Configuration Guide for Cisco ASR 9000 Series Routers, IOS XR Release 24.1.x-24.4.x – Configure SRv6 with Micro-SIDs"
+    vendor: Cisco
+    doc_type: config-guide
+    version: "IOS XR 24.1.x, 24.2.x, 24.3.x, 24.4.x"
+    version_match: exact
+    version_note: "Sách gộp train 24.x, bao gồm 24.2.x. Tính năng Release 24.3.1/24.4.1 không áp dụng cho 24.2.21. Hỗ trợ ghi theo thế hệ line card (3rd/4th/5th gen), không nêu tên 'Lightspeed-Plus' – ánh xạ Lightspeed-Plus = 5th gen cần kiến trúc sư xác nhận bằng PID line card (xem gap). Ngày phát hành chưa kiểm chứng trên trang."
+    published: ""
+    url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-srv6-micro-sid.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Platform-Specific Guidelines and Limitations"
+        ref_id: S-03-E01
+        quote: "This release supports SRv6 on the Cisco ASR 9000 series 3rd, 4th, and 5th generation line cards and the Cisco IOS XRv 9000."
+        requirement_ids: [FR-08, CON-01, CON-06]
+      - section: "Feature history"
+        ref_id: S-03-E02
+        quote: "SRv6 Micro-Segment (uSID) – Release 7.3.1: This feature is an extension of the SRv6 architecture."
+        requirement_ids: [FR-08]
+      - section: "Usage Guidelines and Limitations"
+        ref_id: S-03-E03
+        quote: "Cisco IOS XR supports uSIDs with 32-bit uSID block and 16-bit uSID IDs (3216)."
+        requirement_ids: [FR-08]
+      - section: "Usage Guidelines and Limitations"
+        ref_id: S-03-E04
+        quote: "A single UCF format must be used for uSID locators in a SRv6 uSID domain."
+        requirement_ids: [FR-08, FR-04]
+      - section: "Usage Guidelines and Limitations"
+        ref_id: S-03-E05
+        quote: "To use SRv6 Micro-SID (uSID), globally enable SRv6 and configure the 48-bit locator."
+        requirement_ids: [FR-08, FR-05]
+      - section: "General Guidelines and Limitations"
+        ref_id: S-03-E06
+        quote: "Cisco IOS XR supports up to 8 uSID locator prefixes."
+        requirement_ids: [FR-13, FR-05]
+      - section: "General Guidelines and Limitations"
+        ref_id: S-03-E07
+        quote: "Up to 64 uSID blocks can be used across all uSID locators in the network."
+        requirement_ids: [FR-05]
+      - section: "General Guidelines and Limitations – SRv6 Underlay support includes:"
+        ref_id: S-03-E08
+        quote: "IGP redistribution/leaking between levels"
+        requirement_ids: [FR-04, FR-15]
+      - section: "General Guidelines and Limitations – SRv6 Underlay support includes:"
+        ref_id: S-03-E09
+        quote: "Prefix Summarization on ABR routers"
+        requirement_ids: [FR-04]
+      - section: "Feature history"
+        ref_id: S-03-E10
+        quote: "This feature enables summarizing of locators at ABRs and ASBRs, which achieves massive-scale reachability."
+        requirement_ids: [FR-04, FR-15]
+      - section: "Configuring SRv6 under IS-IS (Note)"
+        ref_id: S-03-E11
+        quote: "Ensure that locators are included in the redistribution or propagation policy to prevent potential loops."
+        requirement_ids: [FR-04, FR-15]
+      - section: "Configuring SRv6 under IS-IS (Note)"
+        ref_id: S-03-E12
+        quote: "when redistributing between multiple instances or propagating between Level 2 and Level 1."
+        requirement_ids: [FR-04, FR-15]
+      - section: "Configuring SRv6 Locator Prefix Summarization"
+        ref_id: S-03-E13
+        quote: "SRv6 leverages longest-prefix-match IP forwarding."
+        requirement_ids: [FR-04]
+      - section: "Configuring SRv6 Locator Prefix Summarization"
+        ref_id: S-03-E14
+        quote: "summary-prefix 2001:0:2::/48 algorithm 128 explicit"
+        requirement_ids: [FR-04, FR-13]
+      - section: "Usage Guidelines – uSID behaviors"
+        ref_id: S-03-E15
+        quote: "Cisco IOS XR Release 7.3.1 and later supports the following SRv6 uSID behaviors and variants:"
+        requirement_ids: [FR-08, FR-09, FR-11]
+      - section: "Configuring SRv6 Flexible Algorithm under IS-IS"
+        ref_id: S-03-E16
+        quote: "You can configure up to 8 locators to support SRv6 Flexible Algorithm."
+        requirement_ids: [FR-13]
+      - section: "Configuring SRv6 Flexible Algorithm under IS-IS"
+        ref_id: S-03-E17
+        quote: "The Locator Algorithm value range is 128 to 255."
+        requirement_ids: [FR-13]
+      - section: "Configuring TI-LFA with SRv6 IS-IS"
+        ref_id: S-03-E18
+        quote: "Additional tiebreaker configuration is required to enable node or SRLG protection."
+        requirement_ids: [FR-12]
+      - section: "Usage Guidelines – SID budget"
+        ref_id: S-03-E19
+        quote: "Underlay H-Insert: 12 sids (2 carriers with 6 sids per carrier)"
+        requirement_ids: [FR-12, FR-14]
+      - section: "Usage Guidelines – SID budget"
+        ref_id: S-03-E20
+        quote: "Overlay H-Encaps: 3 sids (1 carrier with 3 sids per carrier)"
+        requirement_ids: [FR-14]
+      - section: "Platform-Specific Guidelines and Limitations"
+        ref_id: S-03-E21
+        quote: "SRv6 over GRE interface is not supported."
+        requirement_ids: [FR-08]
+      - section: "SRv6 Services: IPv4 L3VPN"
+        ref_id: S-03-E22
+        quote: "Per-VRF allocation mode is supported (uDT4 behavior)."
+        requirement_ids: [FR-09, FR-11]
+      - section: "SRv6 Services: IPv6 L3VPN"
+        ref_id: S-03-E23
+        quote: "Per-VRF allocation mode is supported (uDT6 behavior)"
+        requirement_ids: [FR-09, FR-11]
+      - section: "Feature history"
+        ref_id: S-03-E24
+        quote: "Support for End.DT46 SRv6 Endpoint Behavior – Release 7.8.1"
+        requirement_ids: [FR-09, FR-11]
+      - section: "SRv6 Services: EVPN VPWS, All-Active Multi-Homing (Release 7.3.2)"
+        ref_id: S-03-E25
+        quote: "This feature provides an ELINE (P2P) service with all-active multihoming capability over an SRv6 network."
+        requirement_ids: [FR-10]
+      - section: "SRv6-Services: EVPN ELAN Layer 2 Gateway With Automated Steering To Flexible Algorithm Paths (Release 7.5.2)"
+        ref_id: S-03-E26
+        quote: "This endpoint router operation involves traffic decapsulation and unicast MAC L2 table lookup."
+        requirement_ids: [FR-10]
+      - section: "Path MTU Discovery for SRv6 Packets"
+        ref_id: S-03-E27
+        quote: "Path MTU Discovery for SRv6 Packets – Release 24.2.1"
+        requirement_ids: [FR-08]
+      - section: "Path MTU Discovery for SRv6 Packets"
+        ref_id: S-03-E28
+        quote: "The SRv6 Full-length SID format does not support Path MTU discovery."
+        requirement_ids: [FR-08]
+      - section: "Usage Guidelines – MTU overhead"
+        ref_id: S-03-E29
+        quote: "6 uSIDs per uSID carrier results in 18 source-routing waypoints in only 40 bytes of overhead (in SRH)."
+        requirement_ids: [FR-08]
+
+  - id: S-04
+    title: "Segment Routing Configuration Guide for Cisco ASR 9000 Series Routers, IOS XR Release 24.1.x-24.4.x – Configure SRv6 Traffic Engineering"
+    vendor: Cisco
+    doc_type: config-guide
+    version: "IOS XR 24.1.x-24.4.x"
+    version_match: exact
+    version_note: "Sách gộp train 24.x. Các giới hạn SRv6-TE dưới đây là của ASR 9000; NCS 540 không có chương tương đương trong sách 24.x (xem S-11, gap)."
+    published: ""
+    url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-srv6-traffic-engineering.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Feature history"
+        ref_id: S-04-E01
+        quote: "This feature introduces Segment Routing over IPv6 (SRv6) Traffic Engineering."
+        requirement_ids: [FR-14]
+      - section: "Usage Guidelines and Limitations"
+        ref_id: S-04-E02
+        quote: "This release supports the following SRv6 policy functionality:"
+        requirement_ids: [FR-14]
+      - section: "Usage Guidelines and Limitations (supported)"
+        ref_id: S-04-E03
+        quote: "SRv6 policies with PCE-delegated dynamic paths"
+        requirement_ids: [FR-14]
+      - section: "Usage Guidelines and Limitations"
+        ref_id: S-04-E04
+        quote: "The following functionalities are not supported:"
+        requirement_ids: [FR-14]
+      - section: "Usage Guidelines and Limitations (not supported)"
+        ref_id: S-04-E05
+        quote: "PCE-initiated SRv6 policies via PCEP"
+        requirement_ids: [FR-14]
+      - section: "Usage Guidelines and Limitations (not supported)"
+        ref_id: S-04-E06
+        quote: "SRv6 policies with head-end computed dynamic paths"
+        requirement_ids: [FR-14, FR-13]
+      - section: "Usage Guidelines and Limitations"
+        ref_id: S-04-E07
+        quote: "The default MSD value is equal to the maximum MSD supported by the platform (12 — 2 carriers, 6 uSIDs per carrier)."
+        requirement_ids: [FR-14]
+      - section: "Automated Steering"
+        ref_id: S-04-E08
+        quote: "Automated steering (AS) allows service traffic to be automatically steered onto the required transport SLA path"
+        requirement_ids: [FR-14]
+      - section: "ODN example"
+        ref_id: S-04-E09
+        quote: "The following example shows how to configure the SRv6 ODN policy that must be encoded using protected segments:"
+        requirement_ids: [FR-14, FR-12]
+      - section: "Dynamic paths / topology"
+        ref_id: S-04-E10
+        quote: "The SR-TE topology should distributed from IGP (for intra-domain paths) or from BGP-LS (for multi-domain paths)."
+        requirement_ids: [FR-14, FR-04]
+      - section: "Dynamic paths / PCE"
+        ref_id: S-04-E11
+        quote: "If the head-end does not have enough information about the topology, the head-end might delegate the computation to a Segment Routing Path Computation Element"
+        requirement_ids: [FR-14, FR-04]
+      - section: "Manual SRv6-TE policy example"
+        ref_id: S-04-E12
+        quote: "Node1(config-sr-te-policy-srv6)# locator Node1 binding-sid dynamic behavior ub6-insert-reduced"
+        requirement_ids: [FR-14]
+
+  - id: S-05
+    title: "Segment Routing Configuration Guide for Cisco ASR 9000 Series Routers, IOS XR Release 24.1.x-24.4.x – Configure Segment Routing for IS-IS Protocol"
+    vendor: Cisco
+    doc_type: config-guide
+    version: "IOS XR 24.1.x-24.4.x"
+    version_match: exact
+    version_note: "UPA Release 7.8.1 (<24.2.21). Ví dụ UPA trong chương dùng locator SRv6 (USID_ALG0, USID_ALG128)."
+    published: ""
+    url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-sr-for-is-is-protocol.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "IS-IS Unreachable Prefix Announcement"
+        ref_id: S-05-E01
+        quote: "The Unreachable Prefix Announcement (UPA) notifies the loss of prefix reachability between areas or domains."
+        requirement_ids: [FR-04, FR-12]
+      - section: "IS-IS Unreachable Prefix Announcement"
+        ref_id: S-05-E02
+        quote: "summary-prefix beef:10::/32 level 2 adv-unreachable"
+        requirement_ids: [FR-04]
+      - section: "IS-IS Unreachable Prefix Announcement"
+        ref_id: S-05-E03
+        quote: "The new prefix-unreachable command includes new commands that control the UPA advertisement."
+        requirement_ids: [FR-04, FR-12]
+      - section: "IS-IS Unreachable Prefix Announcement"
+        ref_id: S-05-E04
+        quote: "require fast detection of the egress Provider Edge (PE) going down."
+        requirement_ids: [FR-12]
+      - section: "Feature history"
+        ref_id: S-05-E05
+        quote: "IS-IS Unreachable Prefix Announcement | Release 7.8.1"
+        requirement_ids: [FR-04, CON-08]
+      - section: "IS-IS multi-domain (border nodes)"
+        ref_id: S-05-E06
+        quote: "allows you to configure multiple IS-IS instances on the same loopback interface for domain border nodes."
+        requirement_ids: [FR-15, FR-04]
+
+  - id: S-06
+    title: "Segment Routing Configuration Guide for Cisco ASR 9000 Series Routers, IOS XR Release 24.1.x-24.4.x – Configure Segment Routing Path Computation Element"
+    vendor: Cisco
+    doc_type: config-guide
+    version: "IOS XR 24.1.x-24.4.x"
+    version_match: partial
+    version_note: "Chương SR-PCE mô tả SR-PCE chủ yếu cho MPLS; không có mục riêng về SRv6 path computation (mâu thuẫn bề ngoài với S-04 vốn hỗ trợ SRv6 policy PCE-delegated) -> cần release notes/tài liệu SR-PCE (XRv 9000) hoặc Crosswork đúng phiên bản (Q-18, gap). Khuyến nghị nền tảng SR-PCE là XRv 9000."
+    published: ""
+    url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-sr-pce.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "About SR-PCE"
+        ref_id: S-06-E01
+        quote: "is supported on the MPLS data plane and IPv4 control plane."
+        requirement_ids: [FR-14]
+      - section: "About SR-PCE"
+        ref_id: S-06-E02
+        quote: "learns topology information by way of IGP (OSPF or IS-IS) or through BGP Link-State (BGP-LS)."
+        requirement_ids: [FR-14, FR-04]
+      - section: "Multi-domain / Flexible Algorithm"
+        ref_id: S-06-E03
+        quote: "SR-PCE can use Flexible Algorithms to compute multi-domain paths."
+        requirement_ids: [FR-14, FR-13, FR-04]
+      - section: "Multi-domain example"
+        ref_id: S-06-E04
+        quote: "distribute link-state instance-id 100"
+        requirement_ids: [FR-14, FR-15]
+      - section: "SR-PCE platform"
+        ref_id: S-06-E05
+        quote: "The Cisco IOS XRv 9000 is the recommended platform to act as the SR-PCE."
+        requirement_ids: [FR-14]
+      - section: "Feature history"
+        ref_id: S-06-E06
+        quote: "SR-PCE: North-Bound API for SRv6 and Flexible Algorithm in Cisco Optimization Engine (COE) v3.0 release"
+        requirement_ids: [FR-14]
+      - section: "PCE override of SR-TE policies – Limitations"
+        ref_id: S-06-E07
+        quote: "Does not support SRv6 policies."
+        requirement_ids: [FR-14]
+
+  - id: S-07
+    title: "Segment Routing Configuration Guide for Cisco ASR 9000 Series Routers, IOS XR Release 24.1.x-24.4.x – Enabling Segment Routing Flexible Algorithm"
+    vendor: Cisco
+    doc_type: config-guide
+    version: "IOS XR 24.1.x-24.4.x"
+    version_match: exact
+    version_note: "Tính năng 24.4.1 (bandwidth optimization) không áp dụng cho 24.2.21."
+    published: ""
+    url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/enabling-sr-flexible-algorithm.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Overview"
+        ref_id: S-07-E01
+        quote: "SRv6: Uses algorithm-specific locators."
+        requirement_ids: [FR-13, FR-08]
+      - section: "Flexible Algorithm Prefix Metric"
+        ref_id: S-07-E02
+        quote: "provides a way to compute the best end-to-end Flexible Algorithm optimized paths across multiple areas or domains."
+        requirement_ids: [FR-13, FR-04]
+      - section: "Flexible Algorithm Prefix Metric"
+        ref_id: S-07-E03
+        quote: "The Flexible Algorithm definition must be consistent between domains or areas."
+        requirement_ids: [FR-13, FR-04, FR-15]
+      - section: "Delay metric"
+        ref_id: S-07-E04
+        quote: "the advertised delay or TE metric on the link is used as a metric for Flexible Algorithm computation."
+        requirement_ids: [FR-13]
+      - section: "Limitations"
+        ref_id: S-07-E05
+        quote: "Without the valid definition being advertised, the Flexible Algorithm will not be functional."
+        requirement_ids: [FR-13]
+
+  - id: S-08
+    title: "Segment Routing Configuration Guide for Cisco ASR 9000 Series Routers, IOS XR Release 24.1.x-24.4.x – Configure TI-LFA"
+    vendor: Cisco
+    doc_type: config-guide
+    version: "IOS XR 24.1.x-24.4.x"
+    version_match: exact
+    version_note: "Chương TI-LFA chung (chủ yếu SR-MPLS); cấu hình TI-LFA cho SRv6 nằm ở S-03 (Configuring TI-LFA with SRv6 IS-IS)."
+    published: ""
+    url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-ti-lfa.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Protection types"
+        ref_id: S-08-E01
+        quote: "Link protection — The link is excluded during the post-convergence backup path calculation."
+        requirement_ids: [FR-12]
+
+  - id: S-09
+    title: "Routing Configuration Guide for Cisco ASR 9000 Series Routers, IOS XR Release 24.1.x-24.4.x – Implementing IS-IS"
+    vendor: Cisco
+    doc_type: config-guide
+    version: "IOS XR 24.1.x-24.4.x"
+    version_match: exact
+    version_note: "Multi-instance IS-IS 32 instance từ Release 7.6.1."
+    published: ""
+    url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/routing/configuration/guide/b-routing-cg-asr9000-24xx/implementing-is-is.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Multi-Instance IS-IS (Release 7.6.1)"
+        ref_id: S-09-E01
+        quote: "You can now configure up to 32 IS-IS instances, thus enhancing the ability to isolate resources"
+        requirement_ids: [FR-15, FR-03]
+      - section: "Multi-Instance IS-IS"
+        ref_id: S-09-E02
+        quote: "Multiple IS-IS instances can share a single interface if the instances you configure are with different instance IDs."
+        requirement_ids: [FR-15]
+      - section: "Multi-Instance IS-IS"
+        ref_id: S-09-E03
+        quote: "you must be careful when redistributing routes between IS-IS instances."
+        requirement_ids: [FR-04, FR-15]
+      - section: "Multi-Instance IS-IS"
+        ref_id: S-09-E04
+        quote: "enforce the preference by configuring different administrative distances for the two instances."
+        requirement_ids: [FR-04, FR-15]
+      - section: "IS-IS Support for Route Tags"
+        ref_id: S-09-E05
+        quote: "Route tags may also be used in route policy to match route prefixes."
+        requirement_ids: [FR-04]
+      - section: "Customizing Routes for IS-IS"
+        ref_id: S-09-E06
+        quote: "In this example, an IS-IS instance redistributes Level 1 routes from another IS-IS instance."
+        requirement_ids: [FR-04, FR-15]
+      - section: "Set maximum metric"
+        ref_id: S-09-E07
+        quote: "You can set maximum metric for default routes, SRv6 locator, or redistributed prefixes."
+        requirement_ids: [FR-04]
+
+  - id: S-18
+    title: "Release Notes for Cisco ASR 9000 Series Routers, IOS XR Release 24.2.21"
+    vendor: Cisco
+    doc_type: release-notes
+    version: "IOS XR 24.2.21"
+    version_match: exact
+    version_note: "Đúng release dự án. Phần Supported Hardware không đọc được trong nội dung trích; ASR 9010 có trong Software Compatibility."
+    published: "2025-05-07"
+    url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/general/release/notes/b-release-notes-asr9000-r24221.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "What's New in Cisco IOS XR Release 24.2.21"
+        ref_id: S-18-E01
+        quote: "Cisco IOS XR Release 24.2.21 is a service pack release for Cisco ASR 9000 Series routers."
+        requirement_ids: [CON-01, CON-08]
+      - section: "What's New in Cisco IOS XR Release 24.2.21"
+        ref_id: S-18-E02
+        quote: "There are no new software features or hardware introduced in this release."
+        requirement_ids: [CON-08]
+      - section: "Caveats"
+        ref_id: S-18-E03
+        quote: "There are no caveats in this release."
+        requirement_ids: [CON-08]
+
+  - id: S-21
+    title: "Cisco ASR 9000 Series 5th Generation High-Density Multi-Rate Line Cards: 2 Terabit and 0.8 Terabit Cards Data Sheet"
+    vendor: Cisco
+    doc_type: kb
+    version: "Data sheet (A9K-20HG-FLEX / A9K-8HG-FLEX)"
+    version_match: partial
+    version_note: "Data sheet sản phẩm (cisco.com). Xác nhận line card 5th gen tương thích ASR 9010; không dùng từ 'Lightspeed-Plus' và không nêu SRv6. PID line card thực tế của dự án chưa có trong input."
+    published: "2021-08-17"
+    url: "https://www.cisco.com/c/en/us/products/collateral/routers/asr-9000-series-aggregation-services-routers/datasheet-c78-743580.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Platform compatibility"
+        ref_id: S-21-E01
+        quote: "Compatible with the Cisco ASR 9006, ASR 9010, ASR 9904, ASR 9906"
+        requirement_ids: [CON-06]
+      - section: "Software requirements"
+        ref_id: S-21-E02
+        quote: "supported starting with Cisco IOS XR Software Release 7.1.15."
+        requirement_ids: [CON-06, CON-08]
+
+  # =====================================================================
+  # C. NCS 540 – IOS XR 24.x (CSG N540X-16Z8Q2C-D)
+  # =====================================================================
+  - id: S-10
+    title: "Segment Routing Configuration Guide for Cisco NCS 540 Series Routers, IOS XR Release 24.1.x-24.4.x – Configure Segment Routing over IPv6 (SRv6)"
+    vendor: Cisco
+    doc_type: config-guide
+    version: "IOS XR 24.1.x-24.4.x"
+    version_match: exact
+    version_note: "Sách gộp train 24.x. KHÔNG nêu đích danh N540X-16Z8Q2C-D ở bất kỳ đoạn nào đã đọc; chỉ có danh sách loại trừ cho các biến thể khác (N540X-4Z14G2Q-A/D...). Ví dụ 'show segment-routing srv6 manager' không ghi model -> giá trị trong đó chỉ mang tính minh họa. Ngày phát hành chưa kiểm chứng trên trang."
+    published: ""
+    url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configure-segment-routing-over-ipv6.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Feature history"
+        ref_id: S-10-E01
+        quote: "SRv6 uSID – Release 7.3.1: This feature is an extension of the SRv6 architecture."
+        requirement_ids: [FR-08, CON-02, CON-07]
+      - section: "Configuring SRv6 – uSID mode"
+        ref_id: S-10-E02
+        quote: "you must first enable the hw-module profile segment-routing srv6 mode micro-segment format f3216 command."
+        requirement_ids: [FR-08, CON-07]
+      - section: "Configuring SRv6 – uSID mode"
+        ref_id: S-10-E03
+        quote: "You must reload the router after enabling this command."
+        requirement_ids: [FR-08, CON-07]
+      - section: "Usage Guidelines and Limitations"
+        ref_id: S-10-E04
+        quote: "SRv6 is not supported on the following NCS 540 router variants, on ports 16, 17, 18, and 19:"
+        requirement_ids: [CON-07]
+      - section: "Usage Guidelines and Limitations"
+        ref_id: S-10-E05
+        quote: "these two features cannot co-exist; only one can be active at any given time."
+        requirement_ids: [CON-07]
+      - section: "Usage Guidelines and Limitations"
+        ref_id: S-10-E06
+        quote: "F3216 is the default format, and the only format that is supported in IOS XR 7.3.1 release."
+        requirement_ids: [FR-08]
+      - section: "Usage Guidelines and Limitations"
+        ref_id: S-10-E07
+        quote: "The SID block portion (MSBs) cannot exceed 40 bits."
+        requirement_ids: [FR-05]
+      - section: "Usage Guidelines and Limitations"
+        ref_id: S-10-E08
+        quote: "Up to 64 uSID blocks can be used across all uSID locators in the network."
+        requirement_ids: [FR-05]
+      - section: "Configuring SRv6 under IS-IS (Note)"
+        ref_id: S-10-E09
+        quote: "Ensure that locators are included in the redistribution or propagation policy to prevent potential loops."
+        requirement_ids: [FR-04, FR-15]
+      - section: "Configuring SRv6 Locator Prefix Summarization"
+        ref_id: S-10-E10
+        quote: "Massive-scale reachability can be achieved by summarizing locators at ABRs and ASBRs."
+        requirement_ids: [FR-04]
+      - section: "Configuring SRv6 Flexible Algorithm under IS-IS"
+        ref_id: S-10-E11
+        quote: "You can configure up to 8 locators to support SRv6 Flexible Algorithm."
+        requirement_ids: [FR-13]
+      - section: "Configuring SRv6 Flexible Algorithm under IS-IS"
+        ref_id: S-10-E12
+        quote: "Use the fast-reroute disable command to disable the LFA/TI-LFA calculation on a per-algorithm basis."
+        requirement_ids: [FR-12, FR-13]
+      - section: "Configuring TI-LFA with SRv6 IS-IS"
+        ref_id: S-10-E13
+        quote: "TI-LFA provides link protection by default."
+        requirement_ids: [FR-12]
+      - section: "Verifying SRv6 Manager (ví dụ output, không ghi model)"
+        ref_id: S-10-E14
+        quote: "Max-H-Insert    : 3 sids"
+        requirement_ids: [FR-12, FR-14]
+      - section: "Verifying SRv6 Manager (ví dụ output, không ghi model)"
+        ref_id: S-10-E15
+        quote: "Max-H-Encap     : 3 sids"
+        requirement_ids: [FR-14]
+      - section: "Verifying SRv6 Manager (ví dụ output, không ghi model)"
+        ref_id: S-10-E16
+        quote: "Max SIDs: 64000"
+        requirement_ids: [FR-16]
+      - section: "Verifying SRv6 Manager (ví dụ output micro-segment) – end behaviors"
+        ref_id: S-10-E17
+        quote: "uB6 (Insert.Red)"
+        requirement_ids: [FR-14]
+      - section: "Verifying SRv6 Manager (ví dụ output micro-segment) – end behaviors"
+        ref_id: S-10-E18
+        quote: "uDX2"
+        requirement_ids: [FR-10]
+      - section: "SRv6 Services: IPv6 L3VPN"
+        ref_id: S-10-E19
+        quote: "Per-VRF allocation mode is supported (uDT6 behavior)."
+        requirement_ids: [FR-09, FR-11]
+      - section: "SRv6 Services: L3 EVPN – supported"
+        ref_id: S-10-E20
+        quote: "Automated Steering to SRv6 Policy (ODN/AS)"
+        requirement_ids: [FR-14]
+      - section: "SRv6 Services: L3 EVPN – supported"
+        ref_id: S-10-E21
+        quote: "Automated Steering to Flex-Algo"
+        requirement_ids: [FR-13]
+      - section: "Path MTU Discovery for SRv6 (Release 7.11.1)"
+        ref_id: S-10-E22
+        quote: "The SRv6 uSID (F3216) format supports the feature."
+        requirement_ids: [FR-08]
+      - section: "Path MTU Discovery for SRv6"
+        ref_id: S-10-E23
+        quote: "Does not support L2 services over SRv6 (L2VPN)."
+        requirement_ids: [FR-10]
+      - section: "SRv6 Traffic Accounting"
+        ref_id: S-10-E24
+        quote: "SRv6 traffic accounting is not supported on the below NCS 540 Small Density Routers:"
+        requirement_ids: [CON-07]
+
+  - id: S-11
+    title: "Segment Routing Configuration Guide for Cisco NCS 540 Series Routers, IOS XR Release 24.1.x-24.4.x – Configure SR-TE Policies"
+    vendor: Cisco
+    doc_type: config-guide
+    version: "IOS XR 24.1.x-24.4.x"
+    version_match: exact
+    version_note: "Chương SR-TE chủ yếu SR-MPLS. Không tìm thấy mục cấu hình SRv6-TE/ODN SRv6 riêng cho NCS 540 (sách ASR 9000 có chương 'Configure SRv6 Traffic Engineering', sách NCS 540 24.x không có). Chỉ có ví dụ output SRv6 policy và một giới hạn. Tính năng 24.1.1 áp dụng cho 24.2.21."
+    published: ""
+    url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configure-sr-te-policies.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Programming Non-Active Candidate Paths of an SR Policy – Usage Guidelines and Limitations"
+        ref_id: S-11-E01
+        quote: "Programming of non-active CPs is not supported with SRv6-TE policies"
+        requirement_ids: [FR-14]
+      - section: "SRv6 policy show output (ví dụ)"
+        ref_id: S-11-E02
+        quote: "Binding SID behavior: uB6 (Insert.Red)"
+        requirement_ids: [FR-14]
+      - section: "SRv6 policy show output (ví dụ)"
+        ref_id: S-11-E03
+        quote: "Dynamic (pce 192.168.0.3) (valid)"
+        requirement_ids: [FR-14]
+      - section: "Feature history"
+        ref_id: S-11-E04
+        quote: "Reporting of SR-TE Policies Using BGP-Link State for SRv6 | Release 24.1.1"
+        requirement_ids: [FR-14]
+
+  - id: S-12
+    title: "Segment Routing Configuration Guide for Cisco NCS 540 Series Routers, IOS XR Release 24.1.x-24.4.x – Configure Segment Routing for IS-IS Protocol"
+    vendor: Cisco
+    doc_type: config-guide
+    version: "IOS XR 24.1.x-24.4.x"
+    version_match: exact
+    version_note: "UPA Release 7.8.1; không có ghi chú loại trừ theo biến thể NCS 540 cho UPA."
+    published: ""
+    url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configure-segment-routing-for-is-is-protocol.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "IS-IS Unreachable Prefix Announcement"
+        ref_id: S-12-E01
+        quote: "The Unreachable Prefix Announcement (UPA) notifies the loss of prefix reachability between areas or domains"
+        requirement_ids: [FR-04, FR-12]
+      - section: "IS-IS Unreachable Prefix Announcement"
+        ref_id: S-12-E02
+        quote: "An existing IS-IS address-family submode summary-prefix command was extended for UPA advertisement."
+        requirement_ids: [FR-04]
+      - section: "IS-IS Unreachable Prefix Announcement"
+        ref_id: S-12-E03
+        quote: "There are existing SRv6 deployments that use summarization and require fast detection."
+        requirement_ids: [FR-04, FR-12]
+      - section: "Feature history"
+        ref_id: S-12-E04
+        quote: "IS-IS Unreachable Prefix Announcement | Release 7.8.1"
+        requirement_ids: [FR-04, CON-08]
+      - section: "IS-IS multi-domain (border nodes)"
+        ref_id: S-12-E05
+        quote: "allows you to configure multiple IS-IS instances on the same loopback interface for domain border nodes."
+        requirement_ids: [FR-15]
+      - section: "Feature history"
+        ref_id: S-12-E06
+        quote: "IS-IS Partition Detection and Leakage of Specific Route Advertisements | Release 7.10.1"
+        requirement_ids: [FR-04, FR-12]
+
+  - id: S-13
+    title: "Segment Routing Configuration Guide for Cisco NCS 540 Series Routers, IOS XR Release 24.1.x-24.4.x – Enabling Segment Routing Flexible Algorithm"
+    vendor: Cisco
+    doc_type: config-guide
+    version: "IOS XR 24.1.x-24.4.x"
+    version_match: exact
+    version_note: "Không có câu tuyên bố riêng về Flex-Algo + SRv6 trên NCS 540 (chỉ ví dụ locator gắn algorithm). Generic metric 24.2.1 chỉ trên N540-ACC-SYS/N540X-ACC-SYS/N540-24Z8Q2C-SYS – không gồm N540X-16Z8Q2C-D (không ảnh hưởng nếu dùng delay/IGP/TE metric)."
+    published: ""
+    url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/enabling-segment-routing-flexible-algorithm.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Flexible Algorithm Prefix Metric"
+        ref_id: S-13-E01
+        quote: "the inability to compute the best path to a prefix in a remote area or remote IGP domain."
+        requirement_ids: [FR-13, FR-04]
+      - section: "Flexible Algorithm Prefix Metric"
+        ref_id: S-13-E02
+        quote: "The Flexible Algorithm definition must be consistent between domains or areas."
+        requirement_ids: [FR-13, FR-15]
+      - section: "Flexible Algorithm"
+        ref_id: S-13-E03
+        quote: "Values from 128 to 255 are reserved for user defined values and are used for Flexible Algorithm representation."
+        requirement_ids: [FR-13]
+      - section: "Flexible Algorithm – affinity"
+        ref_id: S-13-E04
+        quote: "Flexible Algorithm computes a path that includes or excludes links that have specific colors, or combinations of colors."
+        requirement_ids: [FR-13]
+      - section: "User-Defined Generic Metric (Release 24.2.1)"
+        ref_id: S-13-E05
+        quote: "Introduced in this release on the following Cisco NCS 540 router variants running on Cisco IOS XR"
+        requirement_ids: [CON-07]
+
+  - id: S-14
+    title: "Segment Routing Configuration Guide for Cisco NCS 540 Series Routers, IOS XR Release 24.1.x-24.4.x – Configure TI-LFA"
+    vendor: Cisco
+    doc_type: config-guide
+    version: "IOS XR 24.1.x-24.4.x"
+    version_match: exact
+    version_note: "Chương TI-LFA chung (SR-MPLS); giới hạn label áp dụng SR-MPLS. TI-LFA SRv6 cấu hình ở S-10."
+    published: ""
+    url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configuring-topology-independent-loop-free-alternate-for-tunnels.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Protection types"
+        ref_id: S-14-E01
+        quote: "TI-LFA SRLG protection attempts to find the post-convergence backup path that excludes the SRLG of the protected link."
+        requirement_ids: [FR-12]
+      - section: "Limitations (SR-MPLS)"
+        ref_id: S-14-E02
+        quote: "The platform does not support programming of TI-LFA backup paths requiring more than 3 labels."
+        requirement_ids: [FR-12]
+
+  - id: S-15
+    title: "Routing Configuration Guide for Cisco NCS 540 Series Routers, IOS XR Release 24.1.x-24.4.x – Implementing IS-IS"
+    vendor: Cisco
+    doc_type: config-guide
+    version: "IOS XR 24.1.x-24.4.x"
+    version_match: exact
+    version_note: "Multi-instance IS-IS và redistribution giữa instance có trên NCS 540 (CSG không phải node biên nên chủ yếu áp dụng cho uPE biên ASR 9000)."
+    published: ""
+    url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/routing/24xx/b-routing-cg-24xx-ncs540/implementing-is-is.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Configuring IS-IS – NET"
+        ref_id: S-15-E01
+        quote: "Specify a NET for each routing instance if you are configuring multi-instance IS-IS."
+        requirement_ids: [FR-15]
+      - section: "Redistributing IS-IS routes between instances"
+        ref_id: S-15-E02
+        quote: "The RIB does not know to prefer Level 1 routes over Level 2 routes."
+        requirement_ids: [FR-04]
+      - section: "Summary prefix"
+        ref_id: S-15-E03
+        quote: "IPv6 prefixes must be configured only in the IPv6 router address family configuration submode."
+        requirement_ids: [FR-04]
+
+  - id: S-16
+    title: "Release Notes for Cisco NCS 540 Series Routers, Cisco IOS XR Release 24.2.21"
+    vendor: Cisco
+    doc_type: release-notes
+    version: "IOS XR 24.2.21"
+    version_match: exact
+    version_note: "Đúng release. N540X-16Z8Q2C-D được liệt kê trong bảng phần mềm (Table 2, image ncs540l-x64 – 'LNT'). Release notes không nêu danh sách tính năng theo PID."
+    published: "2025-04-02"
+    url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/release-notes/24xx/b-release-notes-ncs540-r24221.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "What's New"
+        ref_id: S-16-E01
+        quote: "Cisco IOS XR Release 24.2.21 is a service pack release for Cisco NCS 540 Series routers."
+        requirement_ids: [CON-02, CON-08]
+      - section: "What's New"
+        ref_id: S-16-E02
+        quote: "There are no new software features or hardware introduced in this release."
+        requirement_ids: [CON-08]
+      - section: "Release 24.2.21 Software – Table 2 (supported PIDs)"
+        ref_id: S-16-E03
+        quote: "N540X-16Z8Q2C-D"
+        requirement_ids: [CON-07, CON-08]
+      - section: "Caveats"
+        ref_id: S-16-E04
+        quote: "There are no caveats for this release."
+        requirement_ids: [CON-08]
+
+  - id: S-17
+    title: "Release Notes for Cisco NCS 540 Series Routers, Cisco IOS XR Release 24.2.1"
+    vendor: Cisco
+    doc_type: release-notes
+    version: "IOS XR 24.2.1"
+    version_match: partial
+    version_note: "Release gốc của train 24.2 (24.2.21 là service pack trên nền này). Có giới hạn phần cứng riêng cho N540X-16Z8Q2C-D (cổng 20-27)."
+    published: "2024-06-14"
+    url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/release-notes/24xx/b-release-notes-ncs540-r2421.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Restrictions and Limitations (N540X-16Z8Q2C-D)"
+        ref_id: S-17-E01
+        quote: "The interface ports 0/0/0/20 to 0/0/0/27 do not support 1G Copper SFPs"
+        requirement_ids: [CON-07]
+      - section: "Software Features Enhanced and Introduced – Segment Routing"
+        ref_id: S-17-E02
+        quote: "Delay Measurement for IP Endpoint over SRv6 Network."
+        requirement_ids: [FR-13]
+      - section: "Software Features Enhanced and Introduced – Segment Routing"
+        ref_id: S-17-E03
+        quote: "User-Defined Generic Metric Support for IS-IS Flex Algo."
+        requirement_ids: [FR-13]
+
+  - id: S-20
+    title: "Cisco Network Convergence System 540 Medium Density Routers Data Sheet"
+    vendor: Cisco
+    doc_type: kb
+    version: "Data sheet (cập nhật 2024-02-06)"
+    version_match: none
+    version_note: "Data sheet sản phẩm; N540X-16Z8Q2C-D chỉ xuất hiện ở bảng so sánh/đặt hàng. Không có bảng scale (FIB, SID, locator, SR policy). Danh mục tính năng không tách theo SKU."
+    published: "2024-02-06"
+    url: "https://www.cisco.com/c/en/us/products/collateral/routers/network-convergence-system-500-series-routers/datasheet-c78-740296.html"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Ordering information"
+        ref_id: S-20-E01
+        quote: "Cisco NCS 540 System with 16x10G+8x25G+2x100G, DC"
+        requirement_ids: [CON-07]
+      - section: "Table 2 – Software features (NCS 540 chung)"
+        ref_id: S-20-E02
+        quote: "Segment Routing with IPv6 data plane (SRv6)"
+        requirement_ids: [FR-08, CON-02]
+
+  - id: S-22
+    title: "Cisco Feature Navigator"
+    vendor: Cisco
+    doc_type: scalability
+    version: "theo Brief (24.2.21)"
+    version_match: none
+    version_note: "Đã mở được URL nhưng là ứng dụng JavaScript – công cụ fetch chỉ đọc được tiêu đề 'Cisco Feature Navigator', không trích được dữ liệu tính năng theo PID/release. Kiến trúc sư/kỹ sư cần tra trực tiếp trên trình duyệt (N540X-16Z8Q2C-D, ASR 9000 + 24.2.21) và cung cấp bản xuất (export) để bổ sung."
+    published: ""
+    url: "https://cfnng.cisco.com/"
+    tier: A
+    access: public
+    pack_id: sp-core-sr
+    excerpts: []
+
+  # =====================================================================
+  # D. TIÊU CHUẨN (tier B)
+  # =====================================================================
+  - id: S-23
+    title: "RFC 8986 – Segment Routing over IPv6 (SRv6) Network Programming"
+    vendor: IETF
+    doc_type: standard
+    version: "RFC 8986"
+    version_match: exact
+    version_note: "Standards Track. Định nghĩa behavior dịch vụ (dùng ở mức nguyên tắc theo Q-16)."
+    published: "2021-02-01"
+    url: "https://www.rfc-editor.org/rfc/rfc8986"
+    tier: B
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "4.7 End.DT4"
+        ref_id: S-23-E01
+        quote: "Endpoint with decapsulation and specific IPv4 table lookup."
+        requirement_ids: [FR-09, FR-11]
+      - section: "4.6 End.DT6"
+        ref_id: S-23-E02
+        quote: "Endpoint with decapsulation and specific IPv6 table lookup."
+        requirement_ids: [FR-09, FR-11]
+      - section: "4.9 End.DX2"
+        ref_id: S-23-E03
+        quote: "The End.DX2 SID MUST be the last segment in an SR Policy, and it is associated with one outgoing interface I."
+        requirement_ids: [FR-10]
+      - section: "4.12 End.DT2M"
+        ref_id: S-23-E04
+        quote: "Endpoint with decapsulation and L2 table flooding"
+        requirement_ids: [FR-10]
+
+  - id: S-24
+    title: "RFC 9352 – IS-IS Extensions to Support Segment Routing over the IPv6 Data Plane"
+    vendor: IETF
+    doc_type: standard
+    version: "RFC 9352"
+    version_match: exact
+    version_note: "Standards Track."
+    published: "2023-02-01"
+    url: "https://www.rfc-editor.org/rfc/rfc9352"
+    tier: B
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "7 SRv6 Locator TLV"
+        ref_id: S-24-E01
+        quote: "The SRv6 Locator TLV is introduced to advertise SRv6 Locators and End SIDs associated with each locator."
+        requirement_ids: [FR-03, FR-08]
+      - section: "7.1"
+        ref_id: S-24-E02
+        quote: "The Prefix Attribute Flags sub-TLV MUST be included in the Locator TLV when it is leaked upwards in the hierarchy"
+        requirement_ids: [FR-04]
+      - section: "5"
+        ref_id: S-24-E03
+        quote: "SHOULD also be advertised in a Prefix Reachability TLV (236 or 237)"
+        requirement_ids: [FR-04]
+
+  - id: S-25
+    title: "RFC 9800 – Compressed SRv6 Segment List Encoding"
+    vendor: IETF
+    doc_type: standard
+    version: "RFC 9800 (updates RFC 8754)"
+    version_match: exact
+    version_note: "Standards Track, thay cho draft SRv6 compression trong pack (key draft-srv6-compression). RFC dùng thuật ngữ NEXT-CSID; nội dung đã đọc không dùng từ 'uSID' – ánh xạ uSID (Cisco) <-> NEXT-CSID cần nêu theo tài liệu Cisco (S-03)."
+    published: "2025-06-01"
+    url: "https://www.rfc-editor.org/rfc/rfc9800.html"
+    tier: B
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "NEXT-CSID flavor"
+        ref_id: S-25-E01
+        quote: "A CSID sequence compressed using the mechanism of the NEXT-CSID flavor comprises one or more CSID containers."
+        requirement_ids: [FR-08]
+      - section: "NEXT-CSID flavor"
+        ref_id: S-25-E02
+        quote: "An implementation MUST support a 32-bit LBL and a 16-bit CSID length (LNFL) for NEXT-CSID flavor SIDs."
+        requirement_ids: [FR-08]
+
+  - id: S-26
+    title: "RFC 9855 – Topology Independent Fast Reroute Using Segment Routing"
+    vendor: IETF
+    doc_type: standard
+    version: "RFC 9855"
+    version_match: exact
+    version_note: "Standards Track, thay cho draft TI-LFA trong pack (key draft-rtgwg-ti-lfa)."
+    published: "2025-10-01"
+    url: "https://www.rfc-editor.org/rfc/rfc9855.html"
+    tier: B
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Abstract"
+        ref_id: S-26-E01
+        quote: "extends these concepts to provide guaranteed coverage in any two-connected networks using a link-state IGP."
+        requirement_ids: [FR-12]
+      - section: "7.2 SRv6"
+        ref_id: S-26-E02
+        quote: "The TI-LFA path computation algorithm is the same as in the SR-MPLS data plane."
+        requirement_ids: [FR-12]
+
+  - id: S-27
+    title: "RFC 9929 – IGP Unreachable Prefix Announcement"
+    vendor: IETF
+    doc_type: standard
+    version: "RFC 9929"
+    version_match: exact
+    version_note: "Standards Track (02/2026). Cisco IOS XR có tính năng UPA từ 7.8.1 (S-05, S-12) – trước khi RFC phát hành; mức tương thích chi tiết của 24.2.21 với RFC cuối chưa kiểm chứng (chỉ liên quan interop, dự án thuần Cisco)."
+    published: "2026-02-01"
+    url: "https://www.rfc-editor.org/rfc/rfc9929.html"
+    tier: B
+    access: public
+    pack_id: sp-core-sr
+    excerpts:
+      - section: "Abstract"
+        ref_id: S-27-E01
+        quote: "Summarization is often used in multi-area or multi-domain networks to improve network efficiency and scalability."
+        requirement_ids: [FR-04]
+      - section: "Abstract"
+        ref_id: S-27-E02
+        quote: "there is a need to signal loss of reachability to an individual prefix covered by the summary."
+        requirement_ids: [FR-04, FR-12]
+      - section: "Introduction"
+        ref_id: S-27-E03
+        quote: "It is not intended to advertise a persistent state"
+        requirement_ids: [FR-04]
+
+# =====================================================================
+# GAPS
+# =====================================================================
+gaps:
+  # ---- Không hỗ trợ / giới hạn đã xác nhận bằng tài liệu official (quan trọng cho kiến trúc sư) ----
+  - topic: "[KHÔNG HỖ TRỢ – ASR 9000 24.x] SRv6 policy với dynamic path do head-end tự tính và SRv6 policy do PCE khởi tạo qua PCEP"
+    requirement_ids: [FR-14, FR-13]
+    note: "S-04 (Usage Guidelines and Limitations) liệt kê không hỗ trợ: 'SRv6 policies with head-end computed dynamic paths' và 'PCE-initiated SRv6 policies via PCEP'; chỉ hỗ trợ 'SRv6 policies with PCE-delegated dynamic paths'. Hệ quả: ODN SRv6 có ràng buộc động (low-latency/disjoint) phải dùng SR-PCE delegation (khớp S-01-E23 'ODN paths must be computed using SR-PCE'); không dùng được mô hình Crosswork/PCE khởi tạo policy SRv6 qua PCEP trên ASR 9000. Ngoài ra 'PCE override of SR-TE policies' không hỗ trợ SRv6 (S-06-E07); NCS 540: 'Programming of non-active CPs is not supported with SRv6-TE policies' (S-11-E01). Không phải gap thiếu nguồn mà là giới hạn cần đưa vào thiết kế."
+  - topic: "[GIỚI HẠN – NCS 540] Độ sâu SID khi head-end/TI-LFA chèn SRH (Max-H-Insert / Max-H-Encap = 3 SIDs trong ví dụ output)"
+    requirement_ids: [FR-12, FR-14, CON-07]
+    note: "S-10-E14/E15: ví dụ 'show segment-routing srv6 manager' trong sách NCS 540 ghi 'Max-H-Insert : 3 sids', 'Max-H-Encap : 3 sids' (ASR 9000: underlay H-Insert 12 SIDs – S-03-E19; MSD 12 – S-04-E07). Output không ghi model nên chưa khẳng định cho N540X-16Z8Q2C-D; cần xác minh trên thiết bị/Cisco. Ảnh hưởng: số uSID tối đa trong repair list TI-LFA và segment list SRv6-TE xuất phát từ CSG (3 SIDs = 1 carrier tối đa 3 uSID theo cách đọc của output, cần Cisco xác nhận cách đếm)."
+  - topic: "[GIỚI HẠN – NCS 540] Các biến thể NCS 540 khác có hạn chế SRv6; N540X-16Z8Q2C-D không nằm trong danh sách loại trừ"
+    requirement_ids: [CON-07, FR-08]
+    note: "S-10-E04: SRv6 không hỗ trợ trên cổng 16-19 của N540X-4Z14G2Q-A/D; S-10-E05: SRv6 và IPv6 ACL không cùng tồn tại trên một số biến thể small density; S-10-E24: SRv6 traffic accounting không hỗ trợ trên small density. N540X-16Z8Q2C-D KHÔNG có trong các danh sách này. S-17-E01: hạn chế phần cứng riêng cho N540X-16Z8Q2C-D (cổng 20-27 không hỗ trợ 1G copper SFP)."
+  - topic: "[GIỚI HẠN] Tính năng Release 24.3.1/24.4.1 trong sách 24.x không áp dụng cho 24.2.21"
+    requirement_ids: [CON-08]
+    note: "Ví dụ: 'BGP Signaling for co-existence of IP routes' (24.3.1), 'VRF-to-VRF route leaking in SRv6 core' (24.4.1), 'Flexible algorithm with bandwidth optimization' (24.4.1), 'LSP Fast-Flooding' (24.3.1). 24.2.21 là service pack không có tính năng mới (S-16-E02, S-18-E02). Thiết kế không được dựa vào các tính năng này."
+
+  # ---- Chưa có nguồn tier A xác nhận đầy đủ ----
+  - topic: "Xác nhận đích danh hỗ trợ SRv6 uSID (F3216) trên PID N540X-16Z8Q2C-D ở 24.2.21"
+    requirement_ids: [FR-08, CON-07, FR-01]
+    note: "Bằng chứng gián tiếp: sách NCS 540 24.x hỗ trợ uSID từ 7.3.1 (S-10-E01) và chỉ loại trừ các biến thể khác; RN 24.2.21 liệt kê N540X-16Z8Q2C-D là PID được hỗ trợ (S-16-E03); data sheet nêu SRv6 cho dòng NCS 540 chung (S-20-E02). Chưa có câu nào trong tài liệu official nêu 'N540X-16Z8Q2C-D supports SRv6 micro-SID'. Cần tra Cisco Feature Navigator (S-22, không trích được tự động) hoặc xác nhận từ Cisco account team. Trạng thái: hỗ trợ (suy luận, độ tin cậy trung bình)."
+  - topic: "SRv6-TE / ODN SRv6 với head-end là CSG N540X-16Z8Q2C-D"
+    requirement_ids: [FR-14, CON-07]
+    note: "Sách SR NCS 540 24.x không có chương 'Configure SRv6 Traffic Engineering' (sách ASR 9000 có – S-04). Chỉ có: ví dụ output SRv6 policy 'Binding SID behavior: uB6 (Insert.Red)', 'Dynamic (pce ...)' (S-11-E02/E03), uB6 trong platform capability (S-10-E17), L3 EVPN liệt kê 'Automated Steering to SRv6 Policy (ODN/AS)' (S-10-E20). Không có usage guideline/limitation SRv6-TE cho NCS 540. Trạng thái: CHƯA RÕ – cần Feature Navigator/Cisco xác nhận trước khi chọn ODN SRv6 từ CSG; phương án thay thế có tài liệu là Flex-Algo (S-10-E11, S-10-E21)."
+  - topic: "SR-PCE cho SRv6 (phiên bản SR-PCE/XRv 9000 hoặc Crosswork, tính toán đường SRv6 liên miền)"
+    requirement_ids: [FR-14, FR-04]
+    note: "S-06-E01 (chương SR-PCE ASR 9000 24.x) ghi SR-PCE 'is supported on the MPLS data plane and IPv4 control plane', trong khi S-04 hỗ trợ SRv6 policy PCE-delegated và S-01 dùng SR-PCE tính đường SRv6 intra/inter-domain (CST SRv6 1.0, IOS-XR 7.8.1, CNC 4.1). Chưa có tài liệu SR-PCE (XRv 9000) hoặc Crosswork Network Controller đúng phiên bản dự án mô tả hỗ trợ SRv6 multi-domain. Phụ thuộc Q-18 (Medium – TBD). Cơ chế cấp topology liên miền: BGP-LS với instance-id riêng cho từng IS-IS instance (S-06-E04, S-02-E02)."
+  - topic: "Giải pháp kết nối 2 miền: tài liệu thiết kế tham chiếu chính (CST SRv6) nằm trên xrdocs.io – ngoài whitelist, kiểm chứng ở 7.8.1"
+    requirement_ids: [FR-04, CON-03, FR-15]
+    note: "Thiết kế tham chiếu Cisco cho SRv6 multi-instance IS-IS (summary-prefix locator + redistribution có route-policy/tag + UPA + SR-PCE cho ODN liên miền) chỉ tìm thấy ở S-01 (xrdocs.io, tier C). Các thành phần riêng lẻ đều có trong config guide cisco.com 24.x (tier A): summarization locator (S-03-E10/E13/E14, S-10-E10), ghi chú redistribution giữa instance (S-03-E11/E12, S-10-E09), UPA 7.8.1 (S-05, S-12), multi-instance IS-IS trên cùng loopback cho node biên (S-05-E06, S-12-E05), redistribution giữa instance (S-09). Cần kiến trúc sư quyết định: chấp nhận xrdocs.io (Cisco biên soạn) là tài liệu official theo CON-03, hoặc yêu cầu Cisco cung cấp CVD/design guide trên cisco.com. Đề xuất bổ sung xrdocs.io vào whitelist (Pack/Whitelist Update Proposal)."
+  - topic: "Flex-Algo SRv6 end-to-end qua 2 IS-IS instance (redistribution locator theo algorithm giữa instance)"
+    requirement_ids: [FR-13, FR-04]
+    note: "S-01-E07/E15/E16 (tier C) cho thấy summary-prefix theo algorithm ('algorithm 128 ... explicit') và redistribution. Tier A: summary-prefix algorithm explicit (S-03-E14), FAD phải nhất quán giữa domain (S-07-E03, S-13-E02), FAPM cho đường đa miền (S-07-E02). Chưa tìm thấy câu tier A nói rõ redistribution locator Flex-Algo SRv6 giữa hai IS-IS instance giữ nguyên algorithm (tính năng redistribution Flex-Algo prefix-SID 7.5.2 trong S-07 nói về OSPF/prefix SID). Trạng thái: hỗ trợ một phần theo tài liệu; cần xác minh lab/Cisco cho trường hợp disjoint liên miền."
+  - topic: "TI-LFA / bảo vệ end-to-end qua ranh giới 2 miền IS-IS"
+    requirement_ids: [FR-12, FR-04]
+    note: "TI-LFA SRv6 được hỗ trợ trong từng instance (S-03-E18, S-10-E13). Không có tài liệu tier A mô tả bảo vệ xuyên ranh giới instance; cơ chế được nêu là UPA để PE đầu vào chuyển mạch nhanh khi PE đích mất (S-01-E14, S-05-E04). Mục tiêu hội tụ chưa có (Q-15 Medium – TBD)."
+  - topic: "Ánh xạ 'Lightspeed-Plus' = ASR 9000 5th generation và PID line card thực tế"
+    requirement_ids: [CON-06]
+    note: "Tài liệu SRv6 ASR 9000 ghi hỗ trợ theo thế hệ '3rd, 4th, and 5th generation line cards' (S-03-E01); data sheet 5th gen không dùng từ 'Lightspeed' (S-21). Chỉ S-02 (tier C) nhắc 'Lightspeed+'. Cần kiến trúc sư cung cấp PID line card (vd A9K-20HG-FLEX-SE/TR, A9K-8HG-FLEX-SE/TR hoặc PID khác) và loại RSP để đối chiếu."
+  - topic: "Giới hạn scale trên N540X-16Z8Q2C-D (locator, SID, SR policy, FIB IPv6)"
+    requirement_ids: [FR-16, CON-07]
+    note: "Không tìm thấy Verified Scalability Guide công khai cho NCS 540 ở 24.2.x; data sheet không có bảng scale (S-20). Chỉ có giới hạn chung: tối đa 8 uSID locator prefix (S-03-E06, S-10-E11), 64 uSID block (S-10-E08), ví dụ output 'Max SIDs: 64000' không ghi model (S-10-E16). Với mô hình đại diện (2 CSG) không chặn thiết kế; định cỡ mở rộng phụ thuộc Q-17 (Medium – TBD)."
+  - topic: "Cisco Feature Navigator không trích xuất được tự động"
+    requirement_ids: [CON-06, CON-07, CON-08]
+    note: "S-22 là ứng dụng JavaScript; cần kiến trúc sư xuất kết quả tra cứu (PDF/CSV) cho ASR 9000 và N540X-16Z8Q2C-D @ 24.2.21 để đặt vào projects/vnpt-srv6/00-input/internal/."
+  - topic: "Behavior dịch vụ SRv6 trên NCS 540: uDT46, EVPN ELAN (uDT2U/uDT2M) – chỉ ở mức nguyên tắc (Q-16)"
+    requirement_ids: [FR-09, FR-10, FR-11]
+    note: "ASR 9000: uDT4/uDT6 (S-03-E22/E23), End.DT46 Release 7.8.1 (S-03-E24), EVPN VPWS uDX2 7.3.2 (S-03-E25), EVPN ELAN uDT2U/uDT2M 7.5.2 (S-03-E26) – có. NCS 540: uDT4/uDT6 (S-10-E19), uDX2 có trong platform capability (S-10-E18); uDT46 và uDT2U/uDT2M KHÔNG xuất hiện trong ví dụ platform capability của sách NCS 540 (L3 EVPN liệt kê uDT46 nhưng không nêu platform). Trạng thái NCS 540: L3VPN per-VRF có; VPWS có (dựa trên ví dụ); ELAN/DT46 chưa rõ. Chi tiết để lượt thiết kế dịch vụ."
+  - topic: "MTU end-to-end cho SRv6 (overhead encapsulation)"
+    requirement_ids: [FR-08]
+    note: "Có thông tin overhead ('18 source-routing waypoints in only 40 bytes of overhead (in SRH)' – S-03-E29) và Path MTU Discovery SRv6 (ASR 9000 Release 24.2.1 – S-03-E27; NCS 540 Release 7.11.1, không hỗ trợ L2VPN – S-10-E22/E23). Không có hướng dẫn MTU thiết kế trong S-01. Giá trị MTU phụ thuộc Q-19 (Medium – TBD)."
+  - topic: "Quản trị và vận hành (pack common-mgmt-ops)"
+    requirement_ids: [CON-05]
+    note: "Lượt này không research quản trị: Q-09, Q-10, Q-11 (Medium/Low) để TBD theo quyết định Gate 0; tiêu chuẩn tham chiếu sẵn trong packs/common-mgmt-ops/sources.yaml (RFC 8907, 5905, 5424, 6241) – chưa trích đoạn."
+
+# =====================================================================
+# PACK SOURCE UPDATES (đề xuất – KHÔNG sửa file pack; chuyển qua Pack Update Proposal)
+# =====================================================================
+pack_source_updates:
+  pack_id: sp-core-sr
+  pack_version: "0.1"
+  updates:
+    - key: cisco-xr-srv6-config-guide
+      verified_urls:
+        - {platform: "ASR 9000", version: "IOS XR 24.1.x-24.4.x", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-srv6-micro-sid.html"}
+        - {platform: "ASR 9000", version: "IOS XR 24.1.x-24.4.x", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-srv6-traffic-engineering.html"}
+        - {platform: "NCS 540", version: "IOS XR 24.1.x-24.4.x", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configure-segment-routing-over-ipv6.html"}
+      note: "Nên ghi URL theo platform + train release; với release khác phải tra lại."
+    - key: cisco-xr-sr-config-guide
+      verified_urls:
+        - {platform: "ASR 9000", version: "IOS XR 24.1.x-24.4.x", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx.html"}
+        - {platform: "NCS 540", version: "IOS XR 24.1.x-24.4.x", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540.html"}
+      note: "Đề xuất thêm key mới cisco-xr-routing-config-guide (IS-IS multi-instance, redistribution): ASR 9000 https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/routing/configuration/guide/b-routing-cg-asr9000-24xx.html ; NCS 540 https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/routing/24xx/b-routing-cg-24xx-ncs540.html"
+    - key: cisco-xr-release-notes
+      verified_urls:
+        - {platform: "ASR 9000", version: "24.2.21", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/general/release/notes/b-release-notes-asr9000-r24221.html"}
+        - {platform: "NCS 540", version: "24.2.21", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/release-notes/24xx/b-release-notes-ncs540-r24221.html"}
+        - {platform: "NCS 540", version: "24.2.1", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/release-notes/24xx/b-release-notes-ncs540-r2421.html"}
+        - {platform: "ASR 9000 (danh mục)", version: "mọi release", url: "https://www.cisco.com/c/en/us/support/routers/asr-9000-series-aggregation-services-routers/products-release-notes-list.html"}
+        - {platform: "NCS 540 (danh mục)", version: "mọi release", url: "https://www.cisco.com/c/en/us/support/routers/network-convergence-system-540-series-routers/products-release-notes-list.html"}
+      note: "Nên lưu URL trang danh mục trong pack (bền theo thời gian); URL release cụ thể ghi vào registry dự án."
+    - key: cisco-feature-navigator
+      verified_urls:
+        - {url: "https://cfnng.cisco.com/"}
+      note: "Mở được nhưng là ứng dụng JavaScript, không trích nội dung tự động; cần người dùng tra cứu thủ công và xuất kết quả."
+    - key: cisco-converged-sdn-transport
+      verified_urls:
+        - {title: "CST SRv6 Transport High Level Design (1.0, IOS-XR 7.8.1)", url: "https://xrdocs.io/design/blogs/latest-converged-sdn-transport-srv6"}
+        - {title: "CST Implementation Guide 5.0 (SR-MPLS, IOS-XR 7.5.2)", url: "https://xrdocs.io/design/blogs/latest-converged-sdn-transport-ig"}
+      note: "Domain xrdocs.io (xrdocs.github.io chuyển hướng 301) không thuộc whitelist (tier A chỉ cisco.com) -> trong registry ghi tier C. Pack đang khai báo tier A cho key này: cần kiến trúc sư quyết định bổ sung xrdocs.io vào whitelist tier A (nội dung do Cisco biên soạn) hoặc hạ tier của key xuống C."
+    - key: draft-srv6-compression
+      verified_urls:
+        - {title: "RFC 9800 – Compressed SRv6 Segment List Encoding (06/2025, Standards Track)", url: "https://www.rfc-editor.org/rfc/rfc9800.html"}
+      note: "Draft đã thành RFC 9800 – đề xuất đổi key thành rfc9800."
+    - key: draft-rtgwg-ti-lfa
+      verified_urls:
+        - {title: "RFC 9855 – Topology Independent Fast Reroute Using Segment Routing (10/2025, Standards Track)", url: "https://www.rfc-editor.org/rfc/rfc9855.html"}
+      note: "Draft đã thành RFC 9855 – đề xuất đổi key thành rfc9855."
+    - key: "(mới) rfc9929"
+      verified_urls:
+        - {title: "RFC 9929 – IGP Unreachable Prefix Announcement (02/2026, Standards Track)", url: "https://www.rfc-editor.org/rfc/rfc9929.html"}
+      note: "Đề xuất thêm vì UPA là thành phần của giải pháp summarization liên miền SRv6."
+    - key: "(mới) cisco-srv6-design-best-practices"
+      verified_urls:
+        - {title: "Cisco TechNote 220485 – SRv6 Design and Migration Best Practices", url: "https://www.cisco.com/c/en/us/support/docs/ip/ipv6-routing/220485-configure-design-and-migration-best-prac.html"}
+      note: "Tier A (cisco.com), hữu ích cho locator plan/ULA."

@@ -1,0 +1,11 @@
+questions:
+  - {id: SR-IQ-01, question: "Data plane mục tiêu: SR-MPLS, SRv6 full SID, SRv6 uSID (micro-SID)? Có cần chạy song song hoặc interworking với MPLS/LDP hiện có?", blocks_decision: true, related_decisions: [SR-DC-01, SR-DC-02, SR-DC-12]}
+  - {id: SR-IQ-02, question: "Model chassis, line card/ASIC và phiên bản phần mềm của từng vai trò (core, aggregation, access, cell-site)?", blocks_decision: true, related_decisions: [SR-DC-01, SR-DC-02]}
+  - {id: SR-IQ-03, question: "Số node mỗi vai trò, số ring, số node tối đa trên ring, dự báo 3-5 năm?", blocks_decision: true, related_decisions: [SR-DC-03, SR-DC-04]}
+  - {id: SR-IQ-04, question: "Mạng chia mấy IGP domain/level? Ranh giới domain đặt ở đâu (node border nào)?", blocks_decision: true, related_decisions: [SR-DC-03, SR-DC-05]}
+  - {id: SR-IQ-05, question: "Khối IPv6 (và IPv4 nếu có) dành cho loopback, link, SRv6 locator; dùng GUA của nhà mạng hay ULA?", blocks_decision: true, related_decisions: [SR-DC-06]}
+  - {id: SR-IQ-06, question: "Mục tiêu hội tụ (vd < 50 ms) và mức bảo vệ cần: link, node, SRLG?", blocks_decision: true, related_decisions: [SR-DC-07]}
+  - {id: SR-IQ-07, question: "Có yêu cầu traffic engineering: đường low-latency, đường disjoint, bandwidth-aware, slicing?", blocks_decision: true, related_decisions: [SR-DC-08, SR-DC-09]}
+  - {id: SR-IQ-08, question: "Có controller/PCE (SR-PCE, Crosswork, NSO) sẵn có hoặc được phép dùng?", blocks_decision: false, related_decisions: [SR-DC-09]}
+  - {id: SR-IQ-09, question: "Yêu cầu MTU end-to-end trên mọi link transport?", blocks_decision: false, related_decisions: [SR-DC-11]}
+  - {id: SR-IQ-10, question: "Mạng ngoài phạm vi cần nối vào (core khác, MPLS hiện hữu, non-SR) và kiểu giao tiếp?", blocks_decision: false, related_decisions: [SR-DC-12]}

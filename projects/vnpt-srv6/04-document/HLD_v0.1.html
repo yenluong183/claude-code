@@ -1,0 +1,3758 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HLD – VNPT SRv6 Aggregation &amp; Access + Cell-Site Router</title>
+<meta name="claude:search" content="Tài liệu thiết kế mức cao (HLD) bản nháp v0.1 cho mạng transport SRv6 uSID gồm domain Aggregation & Access và domain Cell-Site Router, IS-IS hai instance, TI-LFA, Flex-Algo, SR-PCE. Người đọc cuộn qua 15 chương với bảng quyết định, quy hoạch địa chỉ, rủi ro và sơ đồ mạng. Trông như một tài liệu kỹ thuật dạng memo có thanh mục lục và sơ đồ topology.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--paper:light-dark(#ffffff,#1c1d20);--ink:light-dark(#111214,#e8e9eb);--mute:light-dark(#55595f,#a0a4aa);--line:light-dark(#d5d7db,#30333a);--acc:#ff4f00;--head:light-dark(#f3f4f6,#24262a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Geist,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere;font:0.88em "Geist Mono",Consolas,monospace;background:var(--head);padding:1px 4px;border-radius:3px}
+html{scroll-padding-top:72px}
+header{background:#111214;color:#f3f4f6;padding:40px 20px 28px}
+header div,main,nav div{max-width:1240px;margin:0 auto}
+header h1{font-size:clamp(30px,4.5vw,48px);line-height:1.05;margin:0 0 14px;font-weight:700}
+header p{margin:0;color:#b9bdc3;max-width:70ch}
+.draft{margin-top:18px;border-left:4px solid var(--acc);background:#1f2023;padding:12px 16px;color:#f3f4f6;max-width:900px}
+.draft b{color:var(--acc)}
+nav{background:var(--paper);border-bottom:1px solid var(--line)}
+nav div{padding:18px 20px 20px}
+nav h2{font-size:15px;margin:0 0 10px;padding:0;border:0;color:var(--mute);font-weight:500}
+nav ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:2px 24px}
+nav li{max-width:none}
+nav a{display:block;color:var(--ink);text-decoration:none;font-size:14.5px;line-height:1.35;padding:7px 10px;border-radius:6px;border-left:3px solid transparent}
+nav a:hover,nav a:focus-visible{background:var(--head);border-left-color:var(--acc);outline:none}
+.top{position:fixed;right:16px;bottom:16px;z-index:5;background:#111214;color:#f3f4f6;text-decoration:none;font-size:14px;padding:10px 14px;border-radius:8px;min-height:44px;display:flex;align-items:center}
+.top:hover,.top:focus-visible{background:var(--acc);outline:none}
+main{padding:8px 20px 80px}
+article{background:var(--paper);border:1px solid var(--line);padding:8px clamp(16px,4vw,48px) 40px;margin-top:20px}
+h2{font-size:26px;line-height:1.2;margin:44px 0 12px;padding-top:20px;border-top:2px solid var(--ink)}
+h3{font-size:19px;margin:30px 0 8px}h4{font-size:16px;margin:22px 0 6px}
+p,li{max-width:78ch}
+hr{display:none}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:8px 0 18px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--head);font-weight:600}
+td:first-child{white-space:nowrap}
+.fig{margin:20px 0 28px}
+.mm{background:#fff;border:1px solid var(--line);padding:16px;overflow-x:auto;text-align:center}
+.mm pre.mermaid{margin:0;font-size:12px;text-align:left;color:#111}
+.mm svg{max-width:100%;height:auto}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:90ch}
+figcaption b{color:var(--ink)}
+footer{color:var(--mute);font-size:13px;max-width:1240px;margin:0 auto;padding:0 20px 40px}
+@media(max-width:600px){table{font-size:13px}td:first-child{white-space:normal}}
+</style>
+</head>
+<body>
+<header><div>
+<h1>HLD – VNPT SRv6 Aggregation &amp; Access + Cell-Site Router</h1>
+<p>High Level Design cho transport SRv6 uSID: domain Aggregation &amp; Access (ASR 9010) và domain Cell-Site Router (N540X-16Z8Q2C-D), IOS-XR 24.2.21.</p>
+<div class="draft"><b>Bản nháp v0.1 – chưa qua Gate 2.</b> Review độc lập vòng 1 kết luận REVISE với 4 lỗi Major (đường tới SR-PCE/RR từ cell-site, ring cell-site bị chia đôi khi lỗi kép, plane disjoint Flex-Algo 129/130, mục 11.6 sao lưu/nâng cấp) và 12 lỗi Minor chưa được sửa trong bản này. Kiến trúc sư đã quyết định bỏ Flex-Algo 129/130 (disjoint chỉ qua SR-PCE); thay đổi này sẽ có ở bản v0.2.</div>
+</div></header>
+<nav id="muc-luc" aria-label="Mục lục"><div><h2>Mục lục</h2><ol><li><a href="#s-l-ch">Lịch sử phiên bản</a></li><li><a href="#s-1">1 Thông tin tài liệu</a></li><li><a href="#s-2">2 Tóm tắt điều hành</a></li><li><a href="#s-3">3 Yêu cầu, giả định, ràng buộc</a></li><li><a href="#s-4">4 Hiện trạng</a></li><li><a href="#s-5">5 Kiến trúc tổng thể</a></li><li><a href="#s-6">6 Thiết kế chi tiết theo domain</a></li><li><a href="#s-6-1">6.1 Thiết kế SR transport (pack sp-core-sr)</a></li><li><a href="#s-7">7 Luồng lưu lượng và dịch vụ đầu-cuối</a></li><li><a href="#s-8">8 Bảo mật</a></li><li><a href="#s-9">9 High availability và failure domain</a></li><li><a href="#s-10">10 QoS và hiệu năng</a></li><li><a href="#s-11">11 Quản trị, giám sát, tự động hóa (pack common-mgmt-ops)</a></li><li><a href="#s-12">12 Scale và tăng trưởng</a></li><li><a href="#s-13">13 Chuyển đổi và triển khai theo giai đoạn</a></li><li><a href="#s-14">14 Rủi ro và câu hỏi mở</a></li><li><a href="#s-15">15 Phụ lục</a></li><li><a href="#s-">Đề xuất bổ sung (cho Agent 2)</a></li></ol></div></nav>
+<a class="top" href="#muc-luc">↑ Mục lục</a>
+<main><article>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Mục</th>
+<th>Giá trị</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dự án</td>
+<td>vnpt-srv6</td>
+</tr>
+<tr>
+<td>Loại tài liệu</td>
+<td>High Level Design (HLD)</td>
+</tr>
+<tr>
+<td>Phiên bản</td>
+<td>v0.1 (bản nháp, chờ review)</td>
+</tr>
+<tr>
+<td>Ngày</td>
+<td>2026-12-19</td>
+</tr>
+<tr>
+<td>Cơ sở</td>
+<td>Outline HLD đã duyệt Gate 1; Decision Log DD-01..DD-21 (approved)</td>
+</tr>
+<tr>
+<td>Packs</td>
+<td>sp-core-sr v0.1 (chương 6.1), common-mgmt-ops v0.1 (chương 11)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s-l-ch">Lịch sử phiên bản</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Phiên bản</th>
+<th>Ngày</th>
+<th>Người viết</th>
+<th>Nội dung thay đổi</th>
+<th>Comment review đã xử lý</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v0.1</td>
+<td>2026-12-19</td>
+<td>Agent 3 (Technical Writer)</td>
+<td>Bản đầu, viết theo outline đã duyệt Gate 1</td>
+<td>Không có (lượt đầu)</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s-1">1 Thông tin tài liệu</h2>
+<p>Tài liệu này là HLD cho transport SRv6 uSID greenfield của VNPT, gồm domain Aggregation &amp; Access và domain Cell-Site Router [DD-01]. Tài liệu chỉ ở mức HLD theo yêu cầu loại tài liệu (CON-05). Địa chỉ từng node, giá trị cấu hình và tên thiết bị thật thuộc LLD.</p>
+<p><strong>Bảng 1 – Phạm vi tài liệu</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Trong phạm vi</th>
+<th>Ngoài phạm vi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Transport SRv6 uSID trên 2 domain [DD-01]</td>
+<td>Mạng VN-2 (non-SR): chỉ ghi điểm handoff tại AGG [DD-13]</td>
+</tr>
+<tr>
+<td>IS-IS 2 instance và kết nối liên domain [DD-03, DD-05]</td>
+<td>Timing PTP/SyncE (CON-10) [DD-19]</td>
+</tr>
+<tr>
+<td>TI-LFA, Flex-Algo, SR-TE ODN qua SR-PCE [DD-07..DD-10]</td>
+<td>Dịch vụ Internet – không có (CON-11)</td>
+</tr>
+<tr>
+<td>Quy hoạch địa chỉ mức khối tổng và quy tắc [DD-06]</td>
+<td>Migration – không áp dụng (greenfield)</td>
+</tr>
+<tr>
+<td>Nguyên tắc dịch vụ overlay (một section 6.1.8) [DD-14]</td>
+<td>Thiết kế dịch vụ chi tiết (VRF/EVI, RT/RD) – lượt sau</td>
+</tr>
+<tr>
+<td>Quản trị và vận hành mức tiêu chí [DD-17..DD-21]</td>
+<td>Địa chỉ từng node, cấu hình – LLD</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Bảng 2 – Người duyệt</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Vai trò</th>
+<th>Tên</th>
+<th>Trạng thái</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kiến trúc sư giải pháp</td>
+<td>TBD</td>
+<td>Chờ duyệt Gate 2</td>
+</tr>
+<tr>
+<td>Đại diện VNPT</td>
+<td>TBD</td>
+<td>Chưa có thông tin</td>
+</tr>
+<tr>
+<td>Mốc thời gian dự án</td>
+<td>TBD (Q-13)</td>
+<td>–</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Bảng 3 – Danh mục sơ đồ</strong> (mã Mermaid lưu tại <code>04-document/diagrams/</code>, là nguồn duy nhất của sơ đồ)</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Hình</th>
+<th>ID</th>
+<th>File</th>
+<th>Section</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hình 1</td>
+<td>HLD-D-00 Tổng quan kiến trúc</td>
+<td><code>diagrams/HLD-D-00_tong-quan.mmd</code></td>
+<td>2</td>
+</tr>
+<tr>
+<td>Hình 2</td>
+<td>SR-D-01 Topology vật lý</td>
+<td><code>diagrams/SR-D-01_topology-vat-ly.mmd</code></td>
+<td>5.1, 6.1.1, 6.1.10</td>
+</tr>
+<tr>
+<td>Hình 3</td>
+<td>SR-D-02 IGP domain</td>
+<td><code>diagrams/SR-D-02_igp-domain.mmd</code></td>
+<td>5.2, 6.1.2</td>
+</tr>
+<tr>
+<td>Hình 4</td>
+<td>SR-D-03 Locator và summarization</td>
+<td><code>diagrams/SR-D-03_locator-summarization.mmd</code></td>
+<td>6.1.4, 6.1.5</td>
+</tr>
+<tr>
+<td>Hình 5</td>
+<td>SR-D-04a Luồng end-to-end Algo 0</td>
+<td><code>diagrams/SR-D-04a_luong-e2e-algo0.mmd</code></td>
+<td>6.1.5, 7.1</td>
+</tr>
+<tr>
+<td>Hình 6</td>
+<td>SR-D-04b Biến thể ODN qua SR-PCE</td>
+<td><code>diagrams/SR-D-04b_luong-odn-pce.mmd</code></td>
+<td>7.3</td>
+</tr>
+<tr>
+<td>Hình 7</td>
+<td>SR-D-05 Bảo vệ khi lỗi</td>
+<td><code>diagrams/SR-D-05_bao-ve-ti-lfa.mmd</code></td>
+<td>6.1.6, 9</td>
+</tr>
+<tr>
+<td>Hình 8</td>
+<td>SR-D-06 Flex-Algo / SR-TE</td>
+<td><code>diagrams/SR-D-06_flex-algo-sr-te.mmd</code></td>
+<td>6.1.7, 7.2</td>
+</tr>
+<tr>
+<td>Hình 9</td>
+<td>MGMT-D-01 Mạng quản trị (khung)</td>
+<td><code>diagrams/MGMT-D-01_mang-quan-tri.mmd</code></td>
+<td>11.1</td>
+</tr>
+<tr>
+<td>Hình 10</td>
+<td>MGMT-D-02 Luồng dịch vụ quản trị (khung)</td>
+<td><code>diagrams/MGMT-D-02_luong-dich-vu-quan-tri.mmd</code></td>
+<td>11.2-11.4</td>
+</tr>
+</tbody>
+</table></div>
+<p>Quy ước trích dẫn: [DD-xx] là decision trong <code>03-design/decision_log.yaml</code>. [S-xx-Eyy] là trích đoạn trong <code>02-research/source_registry.yaml</code>. [INT-01] là xác nhận nội bộ của kiến trúc sư (<code>00-input/internal/feature-support-confirmation.md</code>). [Gate 1 Q-xx] là câu trả lời Gate 1 trong <code>state.yaml</code>.</p>
+<hr />
+<h2 id="s-2">2 Tóm tắt điều hành</h2>
+<p>Mạng dùng SRv6 uSID F3216 làm data plane duy nhất, chia 2 IS-IS instance và nối 2 domain theo thiết kế Cisco Converged SDN Transport SRv6 [DD-01, DD-02, DD-03, DD-05]. Lựa chọn này đáp ứng yêu cầu greenfield SRv6 và yêu cầu giải pháp liên domain lấy từ tài liệu official Cisco (CON-03) [S-01-E02, S-01-E05].</p>
+<p><strong>Bảng 4 – Các quyết định chính</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Chủ đề</th>
+<th>Quyết định</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data plane</td>
+<td>SRv6 uSID F3216 trên ASR 9010 (LC gen 5) và N540X-16Z8Q2C-D, IOS-XR 24.2.21; không MPLS/LDP</td>
+<td>[DD-01, DD-02] [S-03-E03, S-10-E06, INT-01]</td>
+</tr>
+<tr>
+<td>IGP</td>
+<td>2 IS-IS instance AGG-ACC và CELL-SITE, Level-2-only; 2 uPE biên chạy cả hai</td>
+<td>[DD-03] [S-01-E02, S-05-E06]</td>
+</tr>
+<tr>
+<td>Liên domain</td>
+<td>Summary locator /40 theo algorithm, redistribution có policy/tag, UPA; ODN qua SR-PCE cho SLA liên domain</td>
+<td>[DD-05, DD-10] [S-01-E05, S-01-E09, S-01-E12]</td>
+</tr>
+<tr>
+<td>Bảo vệ</td>
+<td>TI-LFA SRv6 mọi interface, mọi algorithm; microloop avoidance</td>
+<td>[DD-07] [S-19-E08]</td>
+</tr>
+<tr>
+<td>Flex-Algo</td>
+<td>128 low-latency (delay); 129/130 dual-plane disjoint, kết hợp SR-PCE</td>
+<td>[DD-08, DD-09]</td>
+</tr>
+<tr>
+<td>Địa chỉ</td>
+<td>ULA ví dụ, phân cấp chức năng / algorithm / domain / node</td>
+<td>[DD-06] [S-01-E19, S-01-E20]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Thiết kế tham chiếu CST SRv6 được kiểm chứng ở IOS-XR 7.8.1, còn dự án dùng 24.2.21 [S-01-E01]. Vì vậy PoC trên 24.2.21 là điều kiện bắt buộc trước LLD (section 13.2) [Gate 1 Q-30]. Rủi ro chính và câu hỏi mở ở chương 14.</p>
+<figure class="fig"><div class="mm"><pre class="mermaid">%% HLD-D-00 – Tổng quan kiến trúc (rút gọn từ SR-D-01) – HLD v0.1, section 2
+%% Nguồn: DD-01, DD-03, DD-04, DD-05, DD-10, DD-11, DD-13. Tên node là nhãn tạm.
+flowchart LR
+  subgraph EXT[&quot;VN-2 (non-SR) – ngoài phạm vi, chỉ handoff [DD-13]&quot;]
+    VPE[&quot;2 x PE VN-2&quot;]
+  end
+  subgraph AA[&quot;Instance IS-IS AGG-ACC – ASR 9010 LC gen 5, IOS-XR 24.2.21&quot;]
+    AGG[&quot;2 x AGG&lt;br/&gt;(AGG-1, AGG-2 + link AGG-1 - AGG-2)&quot;]
+    UPE[&quot;5 x uPE&lt;br/&gt;2 ring dùng chung cặp AGG&quot;]
+  end
+  UPEB[&quot;2 x uPE biên (UPEB-1, UPEB-2)&lt;br/&gt;chạy cả 2 instance&lt;br/&gt;summary + redistribute + UPA [DD-05]&quot;]
+  subgraph CS[&quot;Instance IS-IS CELL-SITE – N540X-16Z8Q2C-D, IOS-XR 24.2.21&quot;]
+    CSG[&quot;2 x CSG&lt;br/&gt;ring khép qua UPEB-1 - UPEB-2&quot;]
+  end
+  subgraph CP[&quot;Control plane (vị trí TBD)&quot;]
+    PCE[&quot;2 x SR-PCE (Q-18) [DD-10]&quot;]
+    RR[&quot;RR &gt;= 2 (TBD) [DD-11]&quot;]
+  end
+  VPE ---|&quot;handoff&quot;| AGG
+  AGG --- UPE
+  UPE --- UPEB
+  UPEB --- CSG
+  PCE -.-|&quot;BGP-LS / PCEP&quot;| AGG
+  PCE -.-|&quot;BGP-LS / PCEP&quot;| UPEB
+  RR -.-|&quot;BGP overlay SRv6 services&quot;| UPE
+
+  classDef agg fill:#7b3a10,color:#fff,stroke:#333;
+  classDef upe fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef upeb fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef ext fill:#f3d1ee,color:#7a1f6e,stroke:#7a1f6e;
+  classDef cp fill:#eeeeee,color:#333,stroke:#666,stroke-dasharray: 4 3;
+  class AGG agg;
+  class UPE upe;
+  class UPEB upeb;
+  class CSG csg;
+  class VPE ext;
+  class PCE,RR cp;
+</pre></div><figcaption><b>Hình 1 – Tổng quan kiến trúc</b> Hình rút gọn từ SR-D-01: VN-2 (handoff), instance AGG-ACC, 2 uPE biên, instance CELL-SITE, SR-PCE và RR.</figcaption></figure>
+<hr />
+<h2 id="s-3">3 Yêu cầu, giả định, ràng buộc</h2>
+<p>Thiết kế bám theo Requirement Register đã chốt ở Gate 0 (<code>01-requirements/requirement_register.yaml</code>) và không tự đặt giá trị phi chức năng (CON-04). Các giá trị chưa có được ghi TBD và theo dõi ở chương 14.</p>
+<p><strong>Bảng 5 – Yêu cầu chức năng (FR)</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Yêu cầu</th>
+<th>Ưu tiên</th>
+<th>Section đáp ứng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-01</td>
+<td>Thiết kế HLD mạng SRv6 cho VNPT</td>
+<td>Must</td>
+<td>2, 5, 6.1</td>
+</tr>
+<tr>
+<td>FR-02</td>
+<td>2 domain: Aggregation &amp; Access và Cell-Site Router</td>
+<td>Must</td>
+<td>5.1, 5.2, 6.1.1, 6.1.2</td>
+</tr>
+<tr>
+<td>FR-03</td>
+<td>IGP là IS-IS</td>
+<td>Must</td>
+<td>6.1.2</td>
+</tr>
+<tr>
+<td>FR-04</td>
+<td>Giải pháp kết nối giữa 2 domain</td>
+<td>Must</td>
+<td>5.2, 6.1.5, 7.1, 13.2</td>
+</tr>
+<tr>
+<td>FR-05</td>
+<td>Quy hoạch dải IP do thiết kế đề xuất</td>
+<td>Must</td>
+<td>6.1.4</td>
+</tr>
+<tr>
+<td>FR-06</td>
+<td>2 AGG nối 2 PE VN-2; chỉ ghi điểm handoff</td>
+<td>Should</td>
+<td>5.2, 6.1.10, 7.4</td>
+</tr>
+<tr>
+<td>FR-07</td>
+<td>2 domain chạy SR; domain Cell-Site gồm CSG và uPE biên</td>
+<td>Must</td>
+<td>5.1, 6.1.1, 6.1.3</td>
+</tr>
+<tr>
+<td>FR-08</td>
+<td>Greenfield, data plane SRv6 uSID</td>
+<td>Must</td>
+<td>6.1.3, 6.1.4</td>
+</tr>
+<tr>
+<td>FR-09</td>
+<td>Mobile backhaul qua L3VPN</td>
+<td>Must</td>
+<td>6.1.8, 7</td>
+</tr>
+<tr>
+<td>FR-10</td>
+<td>L2VPN/EVPN</td>
+<td>Must</td>
+<td>6.1.8, 6.1.9, 7</td>
+</tr>
+<tr>
+<td>FR-11</td>
+<td>L3VPN doanh nghiệp</td>
+<td>Must</td>
+<td>6.1.8, 7</td>
+</tr>
+<tr>
+<td>FR-12</td>
+<td>Hội tụ nhanh bằng IS-IS + TI-LFA</td>
+<td>Must</td>
+<td>6.1.6, 9, 13.2</td>
+</tr>
+<tr>
+<td>FR-13</td>
+<td>Flex-Algo cho low-latency và disjoint</td>
+<td>Must</td>
+<td>6.1.7, 7.2, 13.2</td>
+</tr>
+<tr>
+<td>FR-14</td>
+<td>SR-TE ODN với SR-PCE/Crosswork</td>
+<td>Must</td>
+<td>6.1.7, 7.3, 13.2</td>
+</tr>
+<tr>
+<td>FR-15</td>
+<td>2 miền IS-IS riêng; 2 uPE biên thuộc cả 2</td>
+<td>Must</td>
+<td>6.1.2, 6.1.5</td>
+</tr>
+<tr>
+<td>FR-16</td>
+<td>Mô hình đại diện 2 AGG, 7 uPE (2 uPE biên), 2 CSG</td>
+<td>Must</td>
+<td>5.1, 6.1.1, 12</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Bảng 6 – Ràng buộc (CON)</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Ràng buộc</th>
+<th>Section đáp ứng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CON-01</td>
+<td>Aggregation &amp; Access dùng ASR9K, IOS-XR 24.2.21</td>
+<td>6.1.1</td>
+</tr>
+<tr>
+<td>CON-02</td>
+<td>Cell-Site dùng NCS540, IOS-XR 24.2.21</td>
+<td>6.1.1</td>
+</tr>
+<tr>
+<td>CON-03</td>
+<td>Giải pháp liên domain lấy từ tài liệu official Cisco</td>
+<td>6.1.5, 15</td>
+</tr>
+<tr>
+<td>CON-04</td>
+<td>Thông tin chưa rõ phải hỏi lại kiến trúc sư, không tự quyết</td>
+<td>3, 14</td>
+</tr>
+<tr>
+<td>CON-05</td>
+<td>Loại tài liệu là HLD</td>
+<td>1, 15</td>
+</tr>
+<tr>
+<td>CON-06</td>
+<td>AGG, uPE là ASR 9010, LC Lightspeed-Plus (thế hệ 5)</td>
+<td>6.1.1, 12</td>
+</tr>
+<tr>
+<td>CON-07</td>
+<td>CSG là N540X-16Z8Q2C-D</td>
+<td>6.1.1, 12</td>
+</tr>
+<tr>
+<td>CON-08</td>
+<td>IOS-XR 24.2.21 cố định cho cả 2 platform</td>
+<td>6.1.1, 6.1.3, 11.6</td>
+</tr>
+<tr>
+<td>CON-09</td>
+<td>VN-2 ngoài phạm vi; chỉ ghi handoff tại AGG</td>
+<td>6.1.10, 7.4, 8</td>
+</tr>
+<tr>
+<td>CON-10</td>
+<td>Timing PTP/SyncE ngoài phạm vi</td>
+<td>3, 11.3</td>
+</tr>
+<tr>
+<td>CON-11</td>
+<td>Không có dịch vụ Internet</td>
+<td>3, 6.1.10, 8</td>
+</tr>
+<tr>
+<td>CON-12</td>
+<td>IP plan tự đề xuất, IPv6 ULA làm ví dụ</td>
+<td>6.1.4</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Bảng 7 – Giả định</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Giả định</th>
+<th>Trạng thái</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A-01</td>
+<td>Số node trong Topology.jpg là mô hình đại diện; thiết kế theo đúng mô hình</td>
+<td>Đã xác nhận (Gate 0)</td>
+</tr>
+<tr>
+<td>A-02</td>
+<td>Aggregation &amp; Access gồm 2 ring dùng chung 2 AGG</td>
+<td>Đã xác nhận (Gate 0)</td>
+</tr>
+<tr>
+<td>A-03</td>
+<td>Ring CSG khép tại 2 uPE biên; uPE biên là node border</td>
+<td>Đã xác nhận (Gate 0)</td>
+</tr>
+<tr>
+<td>A-04</td>
+<td>AGG, uPE là ASR 9010; CSG là N540X-16Z8Q2C-D</td>
+<td>Đã xác nhận (Gate 0)</td>
+</tr>
+<tr>
+<td>A-05</td>
+<td>"Cell-Site Gateway/Router" và "Cell-Site Router" là cùng domain; CSG = Cell-Site Gateway</td>
+<td>Chờ xác nhận (Q-21)</td>
+</tr>
+<tr>
+<td>A-06</td>
+<td>2 domain là 2 miền IS-IS riêng biệt</td>
+<td>Đã xác nhận (Gate 0)</td>
+</tr>
+<tr>
+<td>A-07</td>
+<td>VN-2 ngoài phạm vi</td>
+<td>Đã xác nhận (Gate 0)</td>
+</tr>
+<tr>
+<td>A-08</td>
+<td>IP plan dùng IPv6 ULA làm ví dụ</td>
+<td>Đã xác nhận (Gate 0)</td>
+</tr>
+<tr>
+<td>A-09</td>
+<td>Điểm cuối dịch vụ ngoài 2 domain đi qua handoff tại AGG</td>
+<td>Chờ xác nhận (Q-21)</td>
+</tr>
+<tr>
+<td>A-10</td>
+<td>Không có NFR định lượng; HLD ghi TBD, không tự đặt</td>
+<td>Chờ xác nhận (Q-21)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Quy ước tên: tên node dạng <code>&lt;role&gt;-&lt;số&gt;</code> (AGG-1/2, UPE-1..5, UPEB-1/2, CSG-1/2) và tên instance AGG-ACC, CELL-SITE là nhãn tạm theo outline. Tên thật theo quy ước VNPT được chốt ở LLD.</p>
+<p><strong>Bảng 8 – Thông số phi chức năng chưa có (TBD)</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Thông số</th>
+<th>Giá trị</th>
+<th>Câu hỏi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Thời gian hội tụ mục tiêu, SLA sẵn sàng</td>
+<td>TBD</td>
+<td>Q-15</td>
+</tr>
+<tr>
+<td>Băng thông, tốc độ link, QoS</td>
+<td>TBD</td>
+<td>Q-08</td>
+</tr>
+<tr>
+<td>MTU end-to-end</td>
+<td>TBD</td>
+<td>Q-19</td>
+</tr>
+<tr>
+<td>Định cỡ mở rộng 3-5 năm</td>
+<td>TBD</td>
+<td>Q-17</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s-4">4 Hiện trạng</h2>
+<p>Không áp dụng: dự án là greenfield SRv6 uSID nên không có mạng hiện hữu trong phạm vi [DD-01]. Do đó tài liệu không có phân tích hiện trạng và không có migration (FR-08).</p>
+<hr />
+<h2 id="s-5">5 Kiến trúc tổng thể</h2>
+<h3 id="s-5-1">5.1 Các lớp và vai trò node</h3>
+<p>Mạng chia 3 lớp vai trò trên topology ring do khách hàng cố định: aggregation (AGG), access (uPE, uPE biên) và cell-site (CSG) [DD-04]. Topology ring two-connected cho phép TI-LFA bảo vệ đầy đủ [DD-04] [S-26-E01].</p>
+<p><strong>Bảng 9 – Vai trò node</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Vai trò</th>
+<th>Số lượng</th>
+<th>Platform</th>
+<th>Chức năng</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AGG</td>
+<td>2</td>
+<td>ASR 9010, LC gen 5</td>
+<td>Điểm tập trung 2 ring AGG-ACC; điểm handoff tới VN-2; node cấp BGP-LS cho AGG-ACC (đề xuất)</td>
+<td>[DD-04, DD-10, DD-13]</td>
+</tr>
+<tr>
+<td>uPE</td>
+<td>5</td>
+<td>ASR 9010, LC gen 5</td>
+<td>PE access trên 2 ring AGG-ACC</td>
+<td>[DD-04]</td>
+</tr>
+<tr>
+<td>uPE biên (UPEB)</td>
+<td>2</td>
+<td>ASR 9010, LC gen 5</td>
+<td>Node border thuộc cả 2 instance; điểm summarize và redistribute</td>
+<td>[DD-03, DD-05]</td>
+</tr>
+<tr>
+<td>CSG</td>
+<td>2</td>
+<td>N540X-16Z8Q2C-D</td>
+<td>PE cell-site trên ring khép tại 2 uPE biên</td>
+<td>[DD-04]</td>
+</tr>
+<tr>
+<td>SR-PCE</td>
+<td>2</td>
+<td>TBD (Q-18)</td>
+<td>Tính đường SRv6-TE ODN, gồm liên domain</td>
+<td>[DD-10]</td>
+</tr>
+<tr>
+<td>RR</td>
+<td>&gt;= 2</td>
+<td>TBD</td>
+<td>Route Reflector cho BGP overlay; vị trí TBD</td>
+<td>[DD-11]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Line card ASR 9010 được kiến trúc sư xác nhận là thế hệ 5 [INT-01]. Line card thế hệ 5 tương thích ASR 9010 [S-21-E01] và ASR 9000 hỗ trợ SRv6 trên line card thế hệ 3/4/5 [S-03-E01]. N540X-16Z8Q2C-D nằm trong danh sách PID của release 24.2.21 [S-16-E03].</p>
+<p>Topology vật lý gồm 2 ring AGG-ACC dùng chung cặp AGG, khép qua link trực tiếp AGG-1 - AGG-2 [DD-04] [Gate 1 Q-26]. Ring CELL-SITE UPEB-1 - CSG-1 - CSG-2 - UPEB-2 khép kín bằng link UPEB-1 - UPEB-2 [DD-04] [Gate 1 Q-22]. Tốc độ link: TBD (Q-08).</p>
+<figure class="fig"><div class="mm"><pre class="mermaid">%% SR-D-01 – Topology vật lý (physical) – HLD v0.1, section 5.1 / 6.1.1 / 6.1.10
+%% Nguồn: DD-04 (Gate 1 Q-22, Q-26), DD-01, DD-13; Topology.jpg. Tên node là nhãn tạm (tên thật ở LLD).
+%% Tốc độ link: TBD (Q-08).
+flowchart LR
+  subgraph VN2[&quot;VN-2 (non-SR) – ngoài phạm vi&quot;]
+    VPE1[&quot;PE VN-2 số 1&quot;]
+    VPE2[&quot;PE VN-2 số 2&quot;]
+  end
+
+  subgraph AA[&quot;Domain Aggregation &amp; Access – ASR 9010 (LC gen 5), IOS-XR 24.2.21&quot;]
+    AGG1[&quot;AGG-1&lt;br/&gt;ASR 9010&quot;]
+    AGG2[&quot;AGG-2&lt;br/&gt;ASR 9010&quot;]
+    UPE1[&quot;UPE-1&lt;br/&gt;ASR 9010&quot;]
+    UPE2[&quot;UPE-2&lt;br/&gt;ASR 9010&quot;]
+    UPE3[&quot;UPE-3&lt;br/&gt;ASR 9010&quot;]
+    UPE4[&quot;UPE-4&lt;br/&gt;ASR 9010&quot;]
+    UPE5[&quot;UPE-5&lt;br/&gt;ASR 9010&quot;]
+    UPEB1[&quot;UPEB-1 (uPE biên)&lt;br/&gt;ASR 9010&quot;]
+    UPEB2[&quot;UPEB-2 (uPE biên)&lt;br/&gt;ASR 9010&quot;]
+  end
+
+  subgraph CS[&quot;Domain Cell-Site Router – N540X-16Z8Q2C-D, IOS-XR 24.2.21&quot;]
+    CSG1[&quot;CSG-1&lt;br/&gt;N540X-16Z8Q2C-D&quot;]
+    CSG2[&quot;CSG-2&lt;br/&gt;N540X-16Z8Q2C-D&quot;]
+  end
+
+  %% Handoff VN-2 (ngoài phạm vi)
+  VPE1 ---|&quot;handoff&quot;| AGG1
+  VPE2 ---|&quot;handoff&quot;| AGG2
+
+  %% Link trực tiếp AGG-1 - AGG-2 (Gate 1 Q-26) – đoạn chung của 2 ring
+  AGG1 ===|&quot;AGG-1 - AGG-2 (đoạn chung 2 ring)&quot;| AGG2
+
+  %% Ring trong
+  AGG1 ---|&quot;ring trong&quot;| UPE1
+  UPE1 ---|&quot;ring trong&quot;| UPE2
+  UPE2 ---|&quot;ring trong&quot;| UPE3
+  UPE3 ---|&quot;ring trong&quot;| AGG2
+
+  %% Ring ngoài
+  AGG1 ---|&quot;ring ngoài&quot;| UPE4
+  UPE4 ---|&quot;ring ngoài&quot;| UPEB1
+  UPEB1 ===|&quot;UPEB-1 - UPEB-2 (ring ngoài + ring cell-site)&quot;| UPEB2
+  UPEB2 ---|&quot;ring ngoài&quot;| UPE5
+  UPE5 ---|&quot;ring ngoài&quot;| AGG2
+
+  %% Ring cell-site
+  UPEB1 ---|&quot;ring cell-site&quot;| CSG1
+  CSG1 ---|&quot;ring cell-site&quot;| CSG2
+  CSG2 ---|&quot;ring cell-site&quot;| UPEB2
+
+  classDef agg fill:#7b3a10,color:#fff,stroke:#333;
+  classDef upe fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef upeb fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef ext fill:#f3d1ee,color:#7a1f6e,stroke:#7a1f6e;
+  class AGG1,AGG2 agg;
+  class UPE1,UPE2,UPE3,UPE4,UPE5 upe;
+  class UPEB1,UPEB2 upeb;
+  class CSG1,CSG2 csg;
+  class VPE1,VPE2 ext;
+</pre></div><figcaption><b>Hình 2 – SR-D-01 Topology vật lý</b> Nội dung: 2 AGG, 5 uPE, 2 uPE biên, 2 CSG kèm platform; ring trong (AGG-1 - UPE-1 - UPE-2 - UPE-3 - AGG-2); ring ngoài (AGG-1 - UPE-4 - UPEB-1 - UPEB-2 - UPE-5 - AGG-2); link AGG-1 - AGG-2; ring cell-site khép qua link UPEB-1 - UPEB-2; link AGG-1 - PE VN-2 số 1 và AGG-2 - PE VN-2 số 2.</figcaption></figure>
+<h3 id="s-5-2">5.2 Domain và điểm giao tiếp</h3>
+<p>Hai domain giao tiếp duy nhất tại 2 uPE biên, nên ranh giới không có single point of failure [DD-03, DD-05]. Giao tiếp ra ngoài phạm vi chỉ có 2 điểm handoff tại AGG [DD-13].</p>
+<p><strong>Bảng 10 – Điểm giao tiếp</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Loại</th>
+<th>Điểm giao tiếp</th>
+<th>Cơ chế</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AGG-ACC &lt;-&gt; CELL-SITE</td>
+<td>UPEB-1, UPEB-2</td>
+<td>2 IS-IS instance trên cùng node; summary + redistribution có policy + UPA</td>
+<td>[DD-03, DD-05] [S-05-E06, S-01-E05]</td>
+</tr>
+<tr>
+<td>Ra ngoài phạm vi</td>
+<td>AGG-1 -&gt; PE VN-2 số 1; AGG-2 -&gt; PE VN-2 số 2</td>
+<td>Chỉ ghi điểm handoff, không thiết kế interworking</td>
+<td>[DD-13]</td>
+</tr>
+<tr>
+<td>Control plane SR-TE</td>
+<td>Head-end -&gt; SR-PCE (PCEP); node cấp BGP-LS -&gt; SR-PCE</td>
+<td>Topology mỗi instance qua BGP-LS, instance-id riêng</td>
+<td>[DD-10] [S-02-E02]</td>
+</tr>
+<tr>
+<td>Control plane overlay</td>
+<td>PE -&gt; RR (BGP)</td>
+<td>Peer bằng loopback; vị trí RR TBD</td>
+<td>[DD-11]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Vị trí đặt SR-PCE và RR: TBD (Q-18, DD-11). Sơ đồ ranh giới instance ở Hình 3 (SR-D-02, chi tiết tại 6.1.2).</p>
+<hr />
+<h2 id="s-6">6 Thiết kế chi tiết theo domain</h2>
+<h2 id="s-6-1">6.1 Thiết kế SR transport (pack sp-core-sr)</h2>
+<h3 id="s-6-1-1">6.1.1 Kiến trúc transport và phân vai node</h3>
+<p><strong>Quyết định – Lý do – Hệ quả – Tham chiếu</strong></p>
+<ul>
+<li><strong>Quyết định:</strong> SRv6 uSID là data plane duy nhất trên cả 2 domain; không chạy MPLS, LDP hay SR-MPLS [DD-01].</li>
+<li><strong>Lý do:</strong> khách hàng chọn greenfield SRv6 uSID (FR-08); thiết kế tham chiếu CST SRv6 chỉ dùng uSID [S-01-E18]; VN-2 ngoài phạm vi nên không cần interworking MPLS (CON-09).</li>
+<li><strong>Hệ quả:</strong> mọi tính năng transport dùng biến thể SRv6; không dùng tính năng release 24.3.1/24.4.1 vì 24.2.21 là service pack không có tính năng mới [S-16-E02, S-18-E02].</li>
+<li><strong>Tham chiếu:</strong> [DD-01, DD-04] [S-01, S-03, S-10, S-16, S-18, S-21, INT-01].</li>
+</ul>
+<p><strong>Bảng 11 – Vai trò, platform và instance</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Vai trò</th>
+<th>Platform</th>
+<th>Release</th>
+<th>Instance tham gia</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AGG-1, AGG-2</td>
+<td>ASR 9010, LC gen 5</td>
+<td>IOS-XR 24.2.21</td>
+<td>AGG-ACC</td>
+</tr>
+<tr>
+<td>UPE-1..UPE-5</td>
+<td>ASR 9010, LC gen 5</td>
+<td>IOS-XR 24.2.21</td>
+<td>AGG-ACC</td>
+</tr>
+<tr>
+<td>UPEB-1, UPEB-2</td>
+<td>ASR 9010, LC gen 5</td>
+<td>IOS-XR 24.2.21</td>
+<td>AGG-ACC và CELL-SITE</td>
+</tr>
+<tr>
+<td>CSG-1, CSG-2</td>
+<td>N540X-16Z8Q2C-D</td>
+<td>IOS-XR 24.2.21</td>
+<td>CELL-SITE</td>
+</tr>
+</tbody>
+</table></div>
+<p>Bảng 12 đối chiếu hỗ trợ tính năng theo platform. Cột "INT-01" là xác nhận Feature Navigator của kiến trúc sư; điểm đánh dấu (*) chỉ có xác nhận internal, chưa có trích đoạn tier A nêu rõ.</p>
+<p><strong>Bảng 12 – Xác nhận hỗ trợ tính năng theo platform</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Tính năng</th>
+<th>ASR 9010 – tier A</th>
+<th>N540X-16Z8Q2C-D – tier A</th>
+<th>INT-01</th>
+<th>Rủi ro</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SRv6 uSID F3216</td>
+<td>S-03-E01, S-03-E02, S-03-E03</td>
+<td>S-10-E01, S-10-E06 (NCS 540 chung, không nêu đích danh PID) (*)</td>
+<td>Hỗ trợ cả 2</td>
+<td>R-19</td>
+</tr>
+<tr>
+<td>IS-IS multi-instance</td>
+<td>S-05-E06, S-09-E01, S-09-E02</td>
+<td>S-12-E05, S-15-E01</td>
+<td>Hỗ trợ cả 2</td>
+<td>R-19</td>
+</tr>
+<tr>
+<td>Summarization locator</td>
+<td>S-03-E10</td>
+<td>S-10-E10</td>
+<td>–</td>
+<td>–</td>
+</tr>
+<tr>
+<td>UPA (từ 7.8.1)</td>
+<td>S-05-E01, S-05-E05</td>
+<td>S-12-E01, S-12-E04</td>
+<td>–</td>
+<td>R-18</td>
+</tr>
+<tr>
+<td>TI-LFA SRv6</td>
+<td>S-03-E18</td>
+<td>S-10-E13</td>
+<td>Hỗ trợ cả 2</td>
+<td>R-01</td>
+</tr>
+<tr>
+<td>Flex-Algo SRv6</td>
+<td>S-03-E16, S-03-E17</td>
+<td>S-10-E11</td>
+<td>Hỗ trợ cả 2</td>
+<td>–</td>
+</tr>
+<tr>
+<td>SRv6-TE / ODN</td>
+<td>S-04-E03 (chỉ PCE-delegated)</td>
+<td>S-11-E02, S-11-E03 (chỉ ví dụ output) (*)</td>
+<td>Hỗ trợ cả 2</td>
+<td>R-05, R-06</td>
+</tr>
+<tr>
+<td>Link delay measurement cho Flex-Algo</td>
+<td>S-07-E04 (metric delay dùng giá trị quảng bá)</td>
+<td>Chưa có trích đoạn tier A (S-17-E02 chỉ nói IP endpoint)</td>
+<td>Không nêu</td>
+<td>R-09</td>
+</tr>
+<tr>
+<td>uDT46 / EVPN ELAN</td>
+<td>S-03-E24, S-03-E26</td>
+<td>Chưa có trích đoạn tier A (*)</td>
+<td>Hỗ trợ cả 2</td>
+<td>R-07</td>
+</tr>
+</tbody>
+</table></div>
+<p>Topology transport gồm 2 ring AGG-ACC và 1 ring CELL-SITE, cả hai instance đều two-connected [DD-04]. Link AGG-1 - AGG-2 thuộc AGG-ACC và là đoạn chung của 2 ring [Gate 1 Q-26]. Link UPEB-1 - UPEB-2 thuộc cả 2 instance, nhờ đó ring CELL-SITE khép kín trong IGP [Gate 1 Q-22] [S-09-E02].</p>
+<p>Lưu ý SRLG: link AGG-1 - AGG-2 là đoạn chung của 2 ring AGG-ACC. Nếu link này đi chung cáp hoặc duct với link khác thì phải khai báo SRLG; dữ liệu cáp/duct chờ Q-15 [DD-04].</p>
+<p>Dữ liệu còn thiếu: PID line card và loại RSP của ASR 9010. Mục này không chặn thiết kế vì INT-01 đã xác nhận line card thế hệ 5.</p>
+<p>Sơ đồ: Hình 2 (SR-D-01).</p>
+<h3 id="s-6-1-2">6.1.2 Thiết kế IGP và ranh giới domain</h3>
+<p><strong>Quyết định – Lý do – Hệ quả – Tham chiếu</strong></p>
+<ul>
+<li><strong>Quyết định:</strong> hai IS-IS instance riêng: AGG-ACC (2 AGG + 5 uPE + 2 uPE biên) và CELL-SITE (2 CSG + 2 uPE biên); mỗi instance Level-2-only, instance-id duy nhất [DD-03] [Gate 1 Q-25].</li>
+<li><strong>Lý do:</strong> khách hàng yêu cầu 2 miền IS-IS riêng, uPE biên thuộc cả hai (FR-15). CST dùng IGP instance riêng để phân đoạn mạng, mỗi domain một instance identifier [S-01-E02, S-01-E03].</li>
+<li><strong>Hệ quả:</strong> reachability giữa 2 instance chỉ qua redistribution có kiểm soát tại uPE biên (6.1.5); TI-LFA tính trong từng instance, không xuyên ranh giới (R-08).</li>
+<li><strong>Tham chiếu:</strong> [DD-03, DD-04] [S-01, S-02, S-05, S-09, S-12, S-15].</li>
+</ul>
+<p>Quy mô 9 node (AGG-ACC) và 4 node (CELL-SITE) rất nhỏ so với khuyến nghị không quá 2000 router mỗi IGP domain [S-01-E27]. Lý do tách instance là cô lập lỗi và yêu cầu khách hàng, không phải scale [DD-03].</p>
+<p><strong>Bảng 13 – Nguyên tắc IGP</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Hạng mục</th>
+<th>Nguyên tắc HLD</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Level</td>
+<td>Level-2-only mỗi instance; không route leaking L1/L2</td>
+<td>[DD-03] [Gate 1 Q-25]</td>
+</tr>
+<tr>
+<td>Node border</td>
+<td>UPEB-1/2 chạy 2 instance trên cùng loopback</td>
+<td>[DD-03] [S-05-E06, S-12-E05, S-02-E01]</td>
+</tr>
+<tr>
+<td>NET</td>
+<td>NET riêng cho mỗi instance</td>
+<td>[DD-03] [S-15-E01]</td>
+</tr>
+<tr>
+<td>Administrative distance</td>
+<td>AD khác nhau giữa 2 instance trên uPE biên</td>
+<td>[DD-03] [S-09-E04]</td>
+</tr>
+<tr>
+<td>Instance-id</td>
+<td>Duy nhất mỗi instance, dùng cho BGP-LS tới SR-PCE</td>
+<td>[DD-03] [S-02-E02]</td>
+</tr>
+<tr>
+<td>Link UPEB-1 - UPEB-2</td>
+<td>Tham gia cả 2 instance (1 interface, 2 adjacency L2); prefix link không redistribute</td>
+<td>[DD-03, DD-04, DD-05] [S-09-E02]</td>
+</tr>
+<tr>
+<td>Link AGG-1 - AGG-2</td>
+<td>Chỉ thuộc AGG-ACC</td>
+<td>[DD-04] [Gate 1 Q-26]</td>
+</tr>
+<tr>
+<td>Metric style, overload bit, hello/timer</td>
+<td>Thống nhất trong mỗi instance; giá trị chốt ở LLD</td>
+<td>[DD-03]</td>
+</tr>
+<tr>
+<td>Metric trên link dùng chung 2 instance</td>
+<td>Chốt riêng cho từng instance ở LLD</td>
+<td>[DD-03, DD-04]</td>
+</tr>
+</tbody>
+</table></div>
+<p>IOS XR cho phép nhiều IS-IS instance dùng chung một interface khi instance-id khác nhau [S-09-E02]. Hỗ trợ multi-instance trên cả 2 platform được xác nhận qua INT-01. Hành vi multi-instance với link dùng chung được kiểm chứng trong PoC-01 và PoC-10 (13.2).</p>
+<figure class="fig"><div class="mm"><pre class="mermaid">%% SR-D-02 – IGP domain (logical) – HLD v0.1, section 6.1.2 (tham chiếu ở 5.2)
+%% Nguồn: DD-03 (Gate 1 Q-22, Q-25), DD-04 (Gate 1 Q-26), DD-05. Nhãn cạnh = instance IS-IS mà link tham gia.
+flowchart LR
+  subgraph I1[&quot;IS-IS instance AGG-ACC – Level-2-only – instance-id riêng&quot;]
+    AGG1[&quot;AGG-1&quot;]
+    AGG2[&quot;AGG-2&quot;]
+    UPE1[&quot;UPE-1&quot;]
+    UPE2[&quot;UPE-2&quot;]
+    UPE3[&quot;UPE-3&quot;]
+    UPE4[&quot;UPE-4&quot;]
+    UPE5[&quot;UPE-5&quot;]
+  end
+
+  subgraph BORDER[&quot;Node border – chạy 2 instance, cùng loopback, NET riêng mỗi instance, AD khác nhau&quot;]
+    UPEB1[&quot;UPEB-1&lt;br/&gt;AGG-ACC + CELL-SITE&quot;]
+    UPEB2[&quot;UPEB-2&lt;br/&gt;AGG-ACC + CELL-SITE&quot;]
+  end
+
+  subgraph I2[&quot;IS-IS instance CELL-SITE – Level-2-only – instance-id riêng&quot;]
+    CSG1[&quot;CSG-1&quot;]
+    CSG2[&quot;CSG-2&quot;]
+  end
+
+  AGG1 ---|&quot;AGG-ACC&quot;| AGG2
+  AGG1 ---|&quot;AGG-ACC&quot;| UPE1
+  UPE1 ---|&quot;AGG-ACC&quot;| UPE2
+  UPE2 ---|&quot;AGG-ACC&quot;| UPE3
+  UPE3 ---|&quot;AGG-ACC&quot;| AGG2
+  AGG1 ---|&quot;AGG-ACC&quot;| UPE4
+  UPE4 ---|&quot;AGG-ACC&quot;| UPEB1
+  UPE5 ---|&quot;AGG-ACC&quot;| AGG2
+  UPEB2 ---|&quot;AGG-ACC&quot;| UPE5
+
+  UPEB1 ===|&quot;AGG-ACC + CELL-SITE (1 interface, 2 instance)&quot;| UPEB2
+
+  UPEB1 ---|&quot;CELL-SITE&quot;| CSG1
+  CSG1 ---|&quot;CELL-SITE&quot;| CSG2
+  CSG2 ---|&quot;CELL-SITE&quot;| UPEB2
+
+  NOTE[&quot;Trao đổi prefix giữa 2 instance: chỉ redistribution có route-policy (prefix-set + tag) tại UPEB-1/UPEB-2.&lt;br/&gt;Không route leaking L1/L2. Prefix link không redistribute.&quot;]
+  BORDER -.- NOTE
+
+  classDef agg fill:#7b3a10,color:#fff,stroke:#333;
+  classDef upe fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef upeb fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef note fill:#fffbe6,color:#333,stroke:#c9a800;
+  class AGG1,AGG2 agg;
+  class UPE1,UPE2,UPE3,UPE4,UPE5 upe;
+  class UPEB1,UPEB2 upeb;
+  class CSG1,CSG2 csg;
+  class NOTE note;
+</pre></div><figcaption><b>Hình 3 – SR-D-02 IGP domain</b> Nội dung: ranh giới instance AGG-ACC và CELL-SITE (Level-2-only); UPEB-1/2 là node border chạy 2 instance; link UPEB-1 - UPEB-2 đánh dấu thuộc cả 2 instance; link AGG-1 - AGG-2 trong AGG-ACC.</figcaption></figure>
+<h3 id="s-6-1-3">6.1.3 Segment Routing / SRv6</h3>
+<p><strong>Quyết định – Lý do – Hệ quả – Tham chiếu</strong></p>
+<ul>
+<li><strong>Quyết định:</strong> uSID F3216 thống nhất toàn mạng (cả 2 instance, mọi algorithm): block 32 bit, node uSID 16 bit, locator /48 trên mọi node [DD-02].</li>
+<li><strong>Lý do:</strong> một SRv6 uSID domain phải dùng một UCF format duy nhất [S-03-E04]; F3216 là định dạng mặc định trên NCS 540 [S-10-E06]; locator /48 bắt buộc với F3216 [S-01-E17, S-03-E05].</li>
+<li><strong>Hệ quả:</strong> quy hoạch địa chỉ (6.1.4) xây trên block /32 và node uSID 16 bit; CSG phải bật hw-module profile và reload trước khi cấu hình SRv6.</li>
+<li><strong>Tham chiếu:</strong> [DD-01, DD-02] [S-01, S-03, S-10, S-19, S-25, INT-01].</li>
+</ul>
+<p>Trên N540X-16Z8Q2C-D phải bật hw-module profile <code>segment-routing srv6 mode micro-segment format f3216</code> trước [S-10-E02]. Sau khi bật phải reload router [S-10-E03].</p>
+<p><strong>Bảng 14 – Cấu trúc uSID carrier F3216</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Thành phần</th>
+<th>Độ dài</th>
+<th>Ý nghĩa</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>uSID block</td>
+<td>32 bit</td>
+<td>Block chung theo algorithm (6.1.4)</td>
+<td>[S-19-E01, S-03-E03]</td>
+</tr>
+<tr>
+<td>uSID</td>
+<td>16 bit mỗi uSID</td>
+<td>Node uSID của locator, hoặc uSID chức năng</td>
+<td>[S-19-E01]</td>
+</tr>
+<tr>
+<td>Locator node</td>
+<td>/48 = block 32 + node uSID 16</td>
+<td>Mỗi node, mỗi algorithm một locator</td>
+<td>[S-01-E17, DD-02]</td>
+</tr>
+<tr>
+<td>Carrier</td>
+<td>128 bit = block 32 + 6 uSID x 16</td>
+<td>Tối đa 6 uSID mỗi carrier</td>
+<td>[S-03-E29]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Cấu trúc minh họa của một carrier: <code>| uSID block 32 bit | uSID 1 | uSID 2 | ... | uSID 6 |</code>, mỗi uSID 16 bit.</p>
+<p><strong>Bảng 15 – Behavior SRv6 theo vai trò</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Nhóm</th>
+<th>Behavior</th>
+<th>Dùng cho</th>
+<th>Vai trò</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Transport</td>
+<td>uN (node)</td>
+<td>Đường tới node theo locator</td>
+<td>Mọi node</td>
+<td>[DD-02] [S-03-E15]</td>
+</tr>
+<tr>
+<td>Transport</td>
+<td>uA (adjacency)</td>
+<td>TI-LFA repair, SRv6-TE</td>
+<td>Mọi node</td>
+<td>[DD-07] [S-03-E15]</td>
+</tr>
+<tr>
+<td>Transport</td>
+<td>uB6 (Insert.Red)</td>
+<td>Binding SID cho SRv6-TE policy</td>
+<td>Head-end SR-TE (CSG, uPE, AGG)</td>
+<td>[DD-10] [S-10-E17, S-11-E02]</td>
+</tr>
+<tr>
+<td>Dịch vụ (chi tiết 6.1.8)</td>
+<td>uDT4 / uDT6 / uDT46</td>
+<td>L3VPN per-VRF</td>
+<td>PE</td>
+<td>[DD-14]</td>
+</tr>
+<tr>
+<td>Dịch vụ (chi tiết 6.1.8)</td>
+<td>uDX2</td>
+<td>EVPN VPWS</td>
+<td>PE</td>
+<td>[DD-14]</td>
+</tr>
+<tr>
+<td>Dịch vụ (chi tiết 6.1.8)</td>
+<td>uDT2U / uDT2M</td>
+<td>EVPN ELAN</td>
+<td>PE</td>
+<td>[DD-14]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Ngân sách SID giới hạn số uSID trong repair list TI-LFA và segment list SRv6-TE. Trên CSG, giới hạn chưa được xác nhận cho đúng PID (R-01).</p>
+<p><strong>Bảng 16 – Ngân sách SID theo platform</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Underlay H-Insert</th>
+<th>Overlay H-Encaps</th>
+<th>Ghi chú</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ASR 9000</td>
+<td>12 SID (2 carrier x 6)</td>
+<td>3 SID (1 carrier x 3)</td>
+<td>MSD mặc định 12</td>
+<td>[S-03-E19, S-03-E20, S-04-E07]</td>
+</tr>
+<tr>
+<td>NCS 540</td>
+<td>3 SID (ví dụ output)</td>
+<td>3 SID (ví dụ output)</td>
+<td>Output không ghi model; cần Cisco xác nhận và PoC-07</td>
+<td>[S-10-E14, S-10-E15] R-01, Q-29</td>
+</tr>
+</tbody>
+</table></div>
+<p>Quan hệ chuẩn: uSID là cách gọi của Cisco; chuẩn IETF tương ứng là NEXT-CSID flavor trong RFC 9800 [S-25-E01]. RFC 9800 yêu cầu hỗ trợ LBL 32 bit và CSID 16 bit, khớp định dạng F3216 [S-25-E02].</p>
+<p>Dữ liệu còn thiếu: độ sâu SID thực tế trên N540X-16Z8Q2C-D (Q-29).</p>
+<h3 id="s-6-1-4">6.1.4 Quy hoạch địa chỉ và locator</h3>
+<p><strong>Quyết định – Lý do – Hệ quả – Tham chiếu</strong></p>
+<ul>
+<li><strong>Quyết định:</strong> dùng IPv6 ULA, chia theo chức năng; khối SRv6 /24 chia mỗi algorithm một uSID block /32, node uSID 16 bit = domain-id 8 bit + node-id 8 bit; summary /40 theo domain theo algorithm; locator node /48 [DD-06].</li>
+<li><strong>Lý do:</strong> khách hàng cho tự thiết kế với ULA ví dụ (CON-12); Cisco cho phép locator từ ULA [S-19-E02] và khuyến nghị khối cha /24 chỉ dùng cho SRv6 [S-01-E19]; cấu trúc domain/node 8 bit theo CST [S-01-E20].</li>
+<li><strong>Hệ quả:</strong> mỗi node có 4 locator (Algo 0/128/129/130); mỗi uPE biên có 2 nhóm summary cần redistribute (locator theo algorithm và loopback). Khối thật, IPv4 và số AS chốt ở LLD (Q-14).</li>
+<li><strong>Tham chiếu:</strong> [DD-06, DD-02] [S-01, S-03, S-07, S-10, S-19] [Gate 1 Q-24, Q-27].</li>
+</ul>
+<p><strong>Mọi địa chỉ trong section này là ví dụ.</strong> Khối ví dụ là <code>fdbb::/16</code>; khối ULA thật chốt ở LLD (Q-14). HLD không liệt kê địa chỉ từng node.</p>
+<p><strong>Bảng 17 – Khối chức năng (ví dụ)</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Chức năng</th>
+<th>Khối ví dụ</th>
+<th>Phân cấp</th>
+<th>Ghi chú</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SRv6 locator</td>
+<td>fdbb:0000::/24</td>
+<td>/32 mỗi algorithm, /40 mỗi domain, /48 mỗi node</td>
+<td>Chỉ dùng cho SRv6</td>
+<td>[DD-06] [S-01-E19]</td>
+</tr>
+<tr>
+<td>Loopback</td>
+<td>fdbb:1000::/24</td>
+<td>/40 mỗi domain, /128 mỗi node</td>
+<td>Ngoài locator; summarize tại uPE biên</td>
+<td>[DD-06] [Gate 1 Q-24]</td>
+</tr>
+<tr>
+<td>Link p2p</td>
+<td>fdbb:2000::/24</td>
+<td>/40 mỗi domain; độ dài prefix link ở LLD</td>
+<td>Không redistribute giữa instance</td>
+<td>[DD-06]</td>
+</tr>
+<tr>
+<td>Quản trị</td>
+<td>fdbb:3000::/24</td>
+<td>Dự phòng</td>
+<td>Phụ thuộc mô hình quản trị (Q-09)</td>
+<td>[DD-06, DD-17]</td>
+</tr>
+<tr>
+<td>IPv4</td>
+<td>TBD</td>
+<td>TBD</td>
+<td>Q-14</td>
+<td>[DD-06]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Bảng 18 – uSID block và summary theo algorithm (ví dụ)</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>uSID block /32</th>
+<th>Summary AGG-ACC /40</th>
+<th>Summary CELL-SITE /40</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Algo 0 (IGP)</td>
+<td>fdbb:0::/32</td>
+<td>fdbb:0:100::/40</td>
+<td>fdbb:0:200::/40</td>
+</tr>
+<tr>
+<td>Flex-Algo 128 (low-latency)</td>
+<td>fdbb:1::/32</td>
+<td>fdbb:1:100::/40</td>
+<td>fdbb:1:200::/40 (*)</td>
+</tr>
+<tr>
+<td>Flex-Algo 129 (plane A)</td>
+<td>fdbb:2::/32</td>
+<td>fdbb:2:100::/40 (*)</td>
+<td>fdbb:2:200::/40 (*)</td>
+</tr>
+<tr>
+<td>Flex-Algo 130 (plane B)</td>
+<td>fdbb:3::/32</td>
+<td>fdbb:3:100::/40 (*)</td>
+<td>fdbb:3:200::/40 (*)</td>
+</tr>
+</tbody>
+</table></div>
+<p>(*) Giá trị suy theo cùng quy tắc của DD-06 (domain-id ví dụ 01 = AGG-ACC, 02 = CELL-SITE); chỉ để minh họa.</p>
+<p>Quy tắc phân cấp locator được tóm tắt như sau [DD-06]:
+- Node uSID 16 bit gồm domain-id 8 bit và node-id 8 bit, cho tối đa 255 domain và 255 node mỗi domain [S-01-E20].
+- Mỗi domain được summarize ở /40 cho từng algorithm [S-01-E16]. Mỗi Flex-Algo dùng locator riêng [S-07-E01, S-19-E07].
+- Locator node là /48, mẫu <code>fdbb:&lt;block algo&gt;:&lt;domain-id&gt;&lt;node-id&gt;::/48</code>; giá trị cụ thể ở LLD.</p>
+<p>uPE biên lấy locator và loopback từ domain AGG-ACC [DD-06]. Trong CELL-SITE, chúng đến được qua summary AGG-ACC do 2 uPE biên quảng bá (6.1.5) [DD-05] [Gate 1 Q-27].</p>
+<p><strong>Bảng 19 – Đối chiếu giới hạn platform</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Giới hạn</th>
+<th>Giá trị thiết kế</th>
+<th>Giới hạn công bố</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>uSID locator mỗi node</td>
+<td>4</td>
+<td>8</td>
+<td>[S-03-E06, S-10-E11]</td>
+</tr>
+<tr>
+<td>uSID block toàn mạng</td>
+<td>4</td>
+<td>64</td>
+<td>[S-03-E07, S-10-E08]</td>
+</tr>
+<tr>
+<td>Độ dài SID block</td>
+<td>32 bit</td>
+<td>&lt;= 40 bit</td>
+<td>[S-10-E07]</td>
+</tr>
+<tr>
+<td>Byte general-use trên NCS</td>
+<td>0</td>
+<td>Phải bằng 0</td>
+<td>[S-01-E21]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Quy tắc dải node-id theo vai trò và kiểm tra dải node uSID không chồng dải local uSID thuộc LLD [DD-06].</p>
+<figure class="fig"><div class="mm"><pre class="mermaid">%% SR-D-03 – Locator và summarization (logical) – HLD v0.1, section 6.1.4 / 6.1.5
+%% Nguồn: DD-06 (Gate 1 Q-24, Q-27), DD-05, DD-02. MỌI GIÁ TRỊ LÀ VÍ DỤ ULA – khối thật chốt ở LLD (Q-14).
+%% Domain-id ví dụ: 01 = AGG-ACC, 02 = CELL-SITE (theo ví dụ fdbb:0:100::/40, fdbb:0:200::/40 của DD-06).
+%% Giá trị /40 của Algo 128 CELL-SITE, 129, 130 suy ra theo cùng quy tắc DD-06.
+flowchart TB
+  subgraph HIER[&quot;Phân cấp khối địa chỉ (ví dụ)&quot;]
+    ROOT[&quot;fdbb::/16 – ULA ví dụ&quot;]
+    SR[&quot;SRv6 locator – fdbb:0000::/24&lt;br/&gt;chỉ dùng cho SRv6&quot;]
+    LO[&quot;Loopback – fdbb:1000::/24&lt;br/&gt;ngoài locator; /40 mỗi domain; /128 mỗi node&quot;]
+    LK[&quot;Link p2p – fdbb:2000::/24&lt;br/&gt;/40 mỗi domain; không redistribute&quot;]
+    MG[&quot;Quản trị – fdbb:3000::/24&lt;br/&gt;dự phòng (Q-09)&quot;]
+    V4[&quot;IPv4, số AS – TBD (Q-14)&quot;]
+    ROOT --&gt; SR
+    ROOT --&gt; LO
+    ROOT --&gt; LK
+    ROOT --&gt; MG
+    ROOT -.-&gt; V4
+
+    B0[&quot;Algo 0 – uSID block fdbb:0::/32&quot;]
+    B128[&quot;Algo 128 – uSID block fdbb:1::/32&quot;]
+    B129[&quot;Algo 129 – uSID block fdbb:2::/32&quot;]
+    B130[&quot;Algo 130 – uSID block fdbb:3::/32&quot;]
+    SR --&gt; B0
+    SR --&gt; B128
+    SR --&gt; B129
+    SR --&gt; B130
+
+    S0A[&quot;AGG-ACC fdbb:0:100::/40&quot;]
+    S0C[&quot;CELL-SITE fdbb:0:200::/40&quot;]
+    S1A[&quot;AGG-ACC fdbb:1:100::/40&quot;]
+    S1C[&quot;CELL-SITE fdbb:1:200::/40&quot;]
+    S2A[&quot;AGG-ACC fdbb:2:100::/40&quot;]
+    S2C[&quot;CELL-SITE fdbb:2:200::/40&quot;]
+    S3A[&quot;AGG-ACC fdbb:3:100::/40&quot;]
+    S3C[&quot;CELL-SITE fdbb:3:200::/40&quot;]
+    B0 --&gt; S0A
+    B0 --&gt; S0C
+    B128 --&gt; S1A
+    B128 --&gt; S1C
+    B129 --&gt; S2A
+    B129 --&gt; S2C
+    B130 --&gt; S3A
+    B130 --&gt; S3C
+
+    NODE[&quot;Locator node /48 = block /32 + node uSID 16 bit&lt;br/&gt;node uSID = domain-id 8 bit + node-id 8 bit&lt;br/&gt;địa chỉ từng node: LLD&quot;]
+    S0A -.-&gt; NODE
+  end
+
+  subgraph SUM[&quot;Điểm summarize + redistribute 2 chiều tại UPEB-1 và UPEB-2&quot;]
+    AAI[&quot;Instance AGG-ACC&quot;]
+    BR[&quot;UPEB-1 / UPEB-2&lt;br/&gt;route-policy prefix-set + tag&lt;br/&gt;chặn quảng bá ngược&quot;]
+    CSI[&quot;Instance CELL-SITE&quot;]
+    AAI --&gt;|&quot;locator + loopback AGG-ACC&quot;| BR
+    BR --&gt;|&quot;summary locator AGG-ACC /40 x 4 algorithm&lt;br/&gt;+ summary loopback AGG-ACC + UPA&lt;br/&gt;(gồm locator/loopback UPEB – Gate 1 Q-27)&quot;| CSI
+    CSI --&gt;|&quot;locator + loopback CELL-SITE&quot;| BR
+    BR --&gt;|&quot;summary locator CELL-SITE /40 x 4 algorithm&lt;br/&gt;+ summary loopback CELL-SITE + UPA&quot;| AAI
+  end
+
+  classDef blk fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef sum fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef tbd fill:#eeeeee,color:#333,stroke:#666,stroke-dasharray: 4 3;
+  class ROOT,SR,LO,LK,MG,B0,B128,B129,B130,S0A,S0C,S1A,S1C,S2A,S2C,S3A,S3C,NODE blk;
+  class BR sum;
+  class V4 tbd;
+</pre></div><figcaption><b>Hình 4 – SR-D-03 Locator và summarization</b> Nội dung: cây phân cấp khối ví dụ (/16 -&gt; /24 chức năng -&gt; /32 algorithm -&gt; /40 domain -&gt; /48 node); điểm summarize, redistribute và UPA tại UPEB-1/2 theo 2 chiều.</figcaption></figure>
+<p>Dữ liệu còn thiếu: khối thật, IPv4, AS (Q-14); định cỡ mở rộng (Q-17).</p>
+<h3 id="s-6-1-5">6.1.5 Kết nối giữa các domain</h3>
+<p><strong>Quyết định – Lý do – Hệ quả – Tham chiếu</strong></p>
+<ul>
+<li><strong>Quyết định:</strong> phương án kết hợp theo Cisco Converged SDN Transport SRv6. Summary locator /40 theo từng algorithm và summary loopback được redistribute hai chiều tại 2 uPE biên, có route-policy và UPA. ODN qua SR-PCE dùng cho dịch vụ cần SLA liên domain [DD-05, DD-10].</li>
+<li><strong>Lý do:</strong> CON-03 yêu cầu giải pháp từ tài liệu official Cisco. Theo S-01, khác biệt chính của thiết kế SRv6 multi-instance là summarization, redistribution giữa instance và UPA [S-01-E04].</li>
+<li><strong>Hệ quả:</strong> 2 uPE biên là điểm redistribution hai chiều nên có rủi ro loop nếu policy sai (R-12); summarization ẩn trạng thái prefix con nên phụ thuộc UPA [S-01-E13].</li>
+<li><strong>Tham chiếu:</strong> [DD-05, DD-03, DD-06, DD-10] [S-01, S-02, S-03, S-04, S-05, S-09, S-10, S-12, S-19, S-24, S-27].</li>
+</ul>
+<p>Dẫn chiếu thiết kế: Cisco Converged SDN Transport SRv6 HLD (S-01, kiến trúc sư duyệt tier A). Các thành phần được đối chiếu với config guide cisco.com 24.x (S-03, S-05, S-09, S-10, S-12).</p>
+<p><strong>Bảng 20 – Thành phần giải pháp liên domain</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Thành phần</th>
+<th>Mô tả</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Summary locator</td>
+<td>Tại mỗi ranh giới, khối locator được summarize và redistribute sang domain kề</td>
+<td>[S-01-E05, S-03-E10, S-10-E10]</td>
+</tr>
+<tr>
+<td>Summary theo algorithm</td>
+<td>Gắn algorithm vào summary; summarize mỗi Flex-Algo ở /40</td>
+<td>[S-01-E15, S-01-E16, S-03-E14]</td>
+</tr>
+<tr>
+<td>Summary loopback</td>
+<td>Khối loopback mỗi domain summarize và redistribute cùng cơ chế</td>
+<td>[DD-05, DD-06]</td>
+</tr>
+<tr>
+<td>Route-policy</td>
+<td>Redistribution luôn dùng route-policy với prefix-set hoặc tag</td>
+<td>[S-01-E09, S-09-E05]</td>
+</tr>
+<tr>
+<td>Chặn loop</td>
+<td>Locator phải nằm trong policy redistribution giữa instance</td>
+<td>[S-03-E11, S-03-E12, S-10-E09]</td>
+</tr>
+<tr>
+<td>UPA</td>
+<td>Summary bật UPA; prefix UPA được redistribute qua ranh giới</td>
+<td>[S-01-E12, S-05-E01, S-12-E01]</td>
+</tr>
+<tr>
+<td>ODN qua SR-PCE</td>
+<td>Đường SLA liên domain do SR-PCE tính (chi tiết 6.1.7)</td>
+<td>[DD-10] [S-01-E23, S-01-E24]</td>
+</tr>
+<tr>
+<td>Không redistribute link</td>
+<td>Prefix link không redistribute, kể cả link UPEB-1 - UPEB-2</td>
+<td>[DD-05]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Reachability end-to-end có được nhờ redistribution summary từ đầu đến cuối [S-01-E06]. SRv6 dựng đường end-to-end chỉ dựa trên reachability IPv6 [S-19-E06] và forward theo longest-prefix-match [S-03-E13].</p>
+<p><strong>Locator và loopback của uPE biên trong CELL-SITE.</strong> Theo khuyến nghị CST, chúng nằm trong summary AGG-ACC (theo từng algorithm) và summary loopback AGG-ACC mà cả 2 uPE biên quảng bá vào CELL-SITE kèm UPA [DD-05] [Gate 1 Q-27] [S-01-E05, S-01-E08]. Hệ quả: đường CSG -&gt; UPEB-1 có thể vào qua UPEB-2 rồi đi tiếp trong AGG-ACC, tùy metric (R-17). Cách cấu hình cụ thể trên uPE biên chốt ở LLD và kiểm chứng PoC-03.</p>
+<p><strong>Link UPEB-1 - UPEB-2 dùng chung 2 instance.</strong> Policy redistribution phải bảo đảm route học qua instance này không bị quảng bá ngược qua cùng link ở instance kia [DD-05] (R-12).</p>
+<p><strong>Phân tích loop khi redistribute 2 điểm, 2 chiều.</strong> Một prefix CELL-SITE được UPEB-1 redistribute vào AGG-ACC sẽ được UPEB-2 học trong AGG-ACC. Nếu UPEB-2 redistribute ngược prefix này vào CELL-SITE thì có thể gây loop [S-01-E10]. Biện pháp theo tài liệu Cisco được liệt kê ở Bảng 21.</p>
+<p><strong>Bảng 21 – Biện pháp chống loop</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Biện pháp</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gắn tag khi redistribute; policy chiều ngược loại route mang tag của domain đích</td>
+<td>[S-01-E09, S-09-E05]</td>
+</tr>
+<tr>
+<td>Prefix-set chỉ cho phép khối summary của domain nguồn (locator theo algorithm và loopback)</td>
+<td>[DD-05, DD-06] [S-01-E09]</td>
+</tr>
+<tr>
+<td>Đưa locator vào policy redistribution</td>
+<td>[S-03-E11, S-10-E09]</td>
+</tr>
+<tr>
+<td>AD khác nhau giữa 2 instance trên uPE biên</td>
+<td>[DD-03] [S-09-E04]</td>
+</tr>
+<tr>
+<td>Cẩn trọng khi redistribute giữa instance; review policy bắt buộc ở LLD</td>
+<td>[S-09-E03] [DD-05]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Giá trị tag, prefix-set và AD cụ thể chốt ở LLD và kiểm chứng PoC-01, PoC-10.</p>
+<p><strong>Bảng 22 – Hành vi khi lỗi tại ranh giới</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Sự cố</th>
+<th>Hành vi thiết kế</th>
+<th>Tham chiếu</th>
+<th>Kiểm chứng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mất 1 uPE biên</td>
+<td>uPE biên còn lại vẫn quảng bá summary 2 chiều, reachability giữ nguyên. Trong CELL-SITE, UPA của uPE biên còn lại báo locator của node lỗi không đến được</td>
+<td>[DD-05] [S-01-E14]</td>
+<td>PoC-02, PoC-03</td>
+</tr>
+<tr>
+<td>Mất link UPEB-1 - UPEB-2</td>
+<td>Lỗi đồng thời ở 2 instance. AGG-ACC: ring ngoài vẫn liên thông qua cặp AGG. CELL-SITE: ring thành chuỗi UPEB-1 - CSG-1 - CSG-2 - UPEB-2. TI-LFA mỗi instance tự xử lý</td>
+<td>[DD-04, DD-07]</td>
+<td>PoC-10</td>
+</tr>
+<tr>
+<td>Mất PE đích ở domain kia</td>
+<td>UPA qua ranh giới, PE đầu vào chuyển mạch nhanh sang đường khác</td>
+<td>[S-01-E14, S-05-E04]</td>
+<td>PoC-02</td>
+</tr>
+<tr>
+<td>Split ring cell-site (lỗi kép)</td>
+<td>Summary vẫn được cả 2 uPE biên quảng bá nhưng ẩn trạng thái prefix con [S-01-E13]; hành vi phụ thuộc UPA, chưa có tài liệu tier A mô tả chi tiết</td>
+<td>[DD-05]</td>
+<td>Xem "Đề xuất bổ sung"</td>
+</tr>
+</tbody>
+</table></div>
+<p>UPA của IOS XR có từ 7.8.1, trước khi RFC 9929 phát hành; mức tương thích chỉ ảnh hưởng interop, mạng thuần Cisco nên rủi ro thấp (R-18) [S-27-E02].</p>
+<p><strong>Hình 4 – SR-D-03</strong> (điểm summarize) và <strong>Hình 5 – SR-D-04a</strong> (luồng end-to-end) minh họa section này.</p>
+<p>Kiểm chứng: thiết kế tham chiếu kiểm chứng ở 7.8.1 [S-01-E01]; PoC-01, PoC-02, PoC-03 trên 24.2.21 là điều kiện trước LLD (13.2) cho R-02, R-03, R-17.</p>
+<h3 id="s-6-1-6">6.1.6 Bảo vệ và hội tụ</h3>
+<p><strong>Quyết định – Lý do – Hệ quả – Tham chiếu</strong></p>
+<ul>
+<li><strong>Quyết định:</strong> bật TI-LFA SRv6 trên mọi interface transport của cả 2 instance, cho Algo 0 và mọi Flex-Algo; mặc định link protection; bật microloop avoidance SR [DD-07].</li>
+<li><strong>Lý do:</strong> FR-12 yêu cầu IS-IS + TI-LFA. TI-LFA kèm microloop avoidance cho 100% topology coverage [S-19-E08]; TI-LFA bảo đảm coverage trong mạng two-connected [S-26-E01].</li>
+<li><strong>Hệ quả:</strong> cả 2 instance two-connected nên mọi link đơn có backup trong instance. Lỗi ở domain khác dựa vào UPA vì không có TI-LFA xuyên instance (R-08).</li>
+<li><strong>Tham chiếu:</strong> [DD-07, DD-15, DD-05] [S-01, S-03, S-04, S-05, S-10, S-14, S-19, S-26, INT-01].</li>
+</ul>
+<p><strong>Bảng 23 – Cơ chế bảo vệ</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Cơ chế</th>
+<th>Thiết kế</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TI-LFA SRv6</td>
+<td>Mọi interface transport, mọi algorithm; link protection mặc định</td>
+<td>[DD-07] [S-01-E26, S-10-E13]</td>
+</tr>
+<tr>
+<td>Node / SRLG protection</td>
+<td>Cần tiebreaker – chưa chốt; tiêu chí: mục tiêu hội tụ và dữ liệu cáp/duct (Q-15)</td>
+<td>[DD-07] [S-03-E18, S-14-E01]</td>
+</tr>
+<tr>
+<td>Microloop avoidance</td>
+<td>Bật</td>
+<td>[DD-07] [S-19-E08]</td>
+</tr>
+<tr>
+<td>SRv6-TE / ODN</td>
+<td>Policy dùng protected segments</td>
+<td>[DD-07, DD-10] [S-04-E09]</td>
+</tr>
+<tr>
+<td>Qua ranh giới instance</td>
+<td>UPA + chuyển mạch tại PE đầu vào; không có TI-LFA xuyên instance</td>
+<td>[DD-05, DD-07] [S-01-E14] R-08</td>
+</tr>
+<tr>
+<td>Phát hiện lỗi link (BFD)</td>
+<td>Mức tiêu chí: BFD cho IS-IS trên link không có phát hiện lỗi vật lý trực tiếp; danh sách link, timer TBD</td>
+<td>[DD-15] R-22</td>
+</tr>
+<tr>
+<td>Mục tiêu hội tụ</td>
+<td>TBD</td>
+<td>Q-15</td>
+</tr>
+</tbody>
+</table></div>
+<p>Topology sau Gate 1 làm cả 2 instance two-connected [DD-07]. Ring CELL-SITE khép qua link UPEB-1 - UPEB-2 [Gate 1 Q-22]; ring AGG-ACC khép qua link AGG-1 - AGG-2 [Gate 1 Q-26].</p>
+<p>Trong plane Flex-Algo 129/130, topology mỗi plane bị cắt nên có thể không có backup TI-LFA trong plane [DD-09]. Kiến trúc sư chấp nhận trade-off này (R-14) [Gate 1 Q-23]; hành vi được đo trong PoC-05.</p>
+<p>Trên CSG, backup path chèn SRH (H-Insert). Ring 4 node cho repair list ngắn, nhưng độ sâu SID trên N540X-16Z8Q2C-D cần xác minh [DD-07] (R-01, Q-29, PoC-07).</p>
+<figure class="fig"><div class="mm"><pre class="mermaid">%% SR-D-05 – Bảo vệ khi lỗi, TI-LFA link protection (logical) – HLD v0.1, section 6.1.6 / 9
+%% Nguồn: DD-07 (Gate 1 Q-22, Q-23, Q-26), DD-04, DD-05.
+%% Minh họa giả định metric đồng nhất trên ring; metric thực tế chốt ở LLD. Đường nét đứt = backup (post-convergence).
+flowchart LR
+  subgraph A[&quot;(a) Ring trong AGG-ACC – lỗi link UPE-1 - UPE-2&quot;]
+    a_AGG1[&quot;AGG-1&quot;]
+    a_AGG2[&quot;AGG-2&quot;]
+    a_UPE1[&quot;UPE-1 (PLR)&quot;]
+    a_UPE2[&quot;UPE-2&quot;]
+    a_UPE3[&quot;UPE-3&quot;]
+    a_UPE1 ==&gt;|&quot;primary – link lỗi X&quot;| a_UPE2
+    a_UPE2 --- a_UPE3
+    a_UPE1 -.-&gt;|&quot;backup 1&quot;| a_AGG1
+    a_AGG1 -.-&gt;|&quot;backup 2: qua link AGG-1 - AGG-2&quot;| a_AGG2
+    a_AGG2 -.-&gt;|&quot;backup 3&quot;| a_UPE3
+    a_UPE3 -.-&gt;|&quot;backup 4&quot;| a_UPE2
+    a_N[&quot;Ca node UPE-2 lỗi, đích UPE-3:&lt;br/&gt;backup UPE-1 - AGG-1 - AGG-2 - UPE-3 cũng tránh UPE-2.&lt;br/&gt;Node protection chính thức cần tiebreaker – chưa chốt (Q-15).&quot;]
+  end
+
+  subgraph B[&quot;(b) Ring CELL-SITE – lỗi link UPEB-1 - CSG-1&quot;]
+    b_UPEB1[&quot;UPEB-1&quot;]
+    b_UPEB2[&quot;UPEB-2&quot;]
+    b_CSG1[&quot;CSG-1 (PLR)&quot;]
+    b_CSG2[&quot;CSG-2&quot;]
+    b_CSG1 ==&gt;|&quot;primary – link lỗi X&quot;| b_UPEB1
+    b_CSG1 -.-&gt;|&quot;backup 1&quot;| b_CSG2
+    b_CSG2 -.-&gt;|&quot;backup 2&quot;| b_UPEB2
+    b_UPEB2 -.-&gt;|&quot;backup 3: qua link UPEB-1 - UPEB-2 (CELL-SITE)&quot;| b_UPEB1
+    b_N[&quot;Ca node CSG-1 lỗi, UPEB-1 tới CSG-2:&lt;br/&gt;backup UPEB-1 - UPEB-2 - CSG-2.&lt;br/&gt;Repair list trên CSG phụ thuộc độ sâu SID (R-01, Q-29).&quot;]
+  end
+
+  subgraph C[&quot;(c) Lỗi link AGG-1 - AGG-2&quot;]
+    c_AGG1[&quot;AGG-1 (PLR)&quot;]
+    c_AGG2[&quot;AGG-2&quot;]
+    c_UPE1[&quot;UPE-1&quot;]
+    c_UPE2[&quot;UPE-2&quot;]
+    c_UPE3[&quot;UPE-3&quot;]
+    c_AGG1 ==&gt;|&quot;primary – link lỗi X&quot;| c_AGG2
+    c_AGG1 -.-&gt;|&quot;backup: ring trong (ví dụ)&quot;| c_UPE1
+    c_UPE1 -.-&gt; c_UPE2
+    c_UPE2 -.-&gt; c_UPE3
+    c_UPE3 -.-&gt; c_AGG2
+    c_N[&quot;2 ring AGG-ACC vẫn liên thông qua nhau; đường backup dài hơn.&lt;br/&gt;Nếu đi chung cáp/duct với link khác: khai báo SRLG (Q-15).&quot;]
+  end
+
+  R14[&quot;Plane Flex-Algo 129/130: topology mỗi plane bị cắt,&lt;br/&gt;có thể không có backup TI-LFA trong plane – chấp nhận (R-14, Gate 1 Q-23)&quot;]
+
+  classDef agg fill:#7b3a10,color:#fff,stroke:#333;
+  classDef upe fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef upeb fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef note fill:#fffbe6,color:#333,stroke:#c9a800;
+  class a_AGG1,a_AGG2,c_AGG1,c_AGG2 agg;
+  class a_UPE1,a_UPE2,a_UPE3,c_UPE1,c_UPE2,c_UPE3 upe;
+  class b_UPEB1,b_UPEB2 upeb;
+  class b_CSG1,b_CSG2 csg;
+  class a_N,b_N,c_N,R14 note;
+</pre></div><figcaption><b>Hình 7 – SR-D-05 Bảo vệ khi lỗi</b> Nội dung minh họa với giả định metric đồng nhất (metric thật ở LLD):</figcaption></figure>
+<ul>
+<li>(a) Ring trong AGG-ACC, lỗi link UPE-1 - UPE-2: backup UPE-1 - AGG-1 - AGG-2 - UPE-3 - UPE-2, qua link AGG-1 - AGG-2. Ca node UPE-2 lỗi với đích UPE-3: đường backup cũng tránh UPE-2.</li>
+<li>(b) Ring CELL-SITE, lỗi link UPEB-1 - CSG-1: backup CSG-1 - CSG-2 - UPEB-2 - UPEB-1, qua link UPEB-1 - UPEB-2 trong CELL-SITE. Ca node CSG-1 lỗi: UPEB-1 tới CSG-2 qua UPEB-2.</li>
+<li>(c) Lỗi link AGG-1 - AGG-2: 2 ring vẫn liên thông qua nhau, backup đi vòng ring (dài hơn).</li>
+</ul>
+<p>Dữ liệu còn thiếu: Q-15 (mục tiêu hội tụ, SRLG), Q-29 (độ sâu SID), nguồn BFD (Q-32).</p>
+<h3 id="s-6-1-7">6.1.7 Flex-Algo và SR-TE/ODN/PCE</h3>
+<p><strong>Quyết định – Lý do – Hệ quả – Tham chiếu</strong></p>
+<ul>
+<li><strong>Quyết định:</strong> Flex-Algo 128 cho low-latency (metric delay); Flex-Algo 129/130 dual-plane theo affinity cho disjoint, kết hợp SR-PCE cho disjoint giữa head-end khác nhau. SRv6-TE ODN dùng đường PCE-delegated với 2 SR-PCE [DD-08, DD-09, DD-10] [Gate 1 Q-23].</li>
+<li><strong>Lý do:</strong> FR-13, FR-14. ASR 9000 24.x chỉ hỗ trợ SRv6 policy với dynamic path PCE-delegated [S-04-E03]; không hỗ trợ head-end computed và PCE-initiated qua PCEP [S-04-E05, S-04-E06].</li>
+<li><strong>Hệ quả:</strong> ODN SRv6 phụ thuộc SR-PCE (R-05); disjoint trong plane có thể mất backup TI-LFA (R-14); cần đo delay trên mọi link, gồm N540X (R-09).</li>
+<li><strong>Tham chiếu:</strong> [DD-08, DD-09, DD-10] [S-01, S-02, S-03, S-04, S-06, S-07, S-10, S-11, S-13, S-17, INT-01].</li>
+</ul>
+<p><strong>Bảng 24 – Algorithm</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Mục đích</th>
+<th>Metric / ràng buộc</th>
+<th>Phạm vi</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Algo 0</td>
+<td>Lưu lượng mặc định</td>
+<td>IGP metric</td>
+<td>Toàn bộ 2 instance</td>
+<td>[DD-08]</td>
+</tr>
+<tr>
+<td>Flex-Algo 128</td>
+<td>Low-latency</td>
+<td>Metric delay</td>
+<td>Mọi node 2 instance</td>
+<td>[DD-08] [S-07-E04]</td>
+</tr>
+<tr>
+<td>Flex-Algo 129</td>
+<td>Disjoint – plane A</td>
+<td>Affinity (exclude), tô màu nửa ring A</td>
+<td>Mọi node 2 instance</td>
+<td>[DD-09] [S-13-E04]</td>
+</tr>
+<tr>
+<td>Flex-Algo 130</td>
+<td>Disjoint – plane B</td>
+<td>Affinity (exclude), tô màu nửa ring B</td>
+<td>Mọi node 2 instance</td>
+<td>[DD-09] [S-13-E04]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Giá trị algorithm nằm trong dải 128-255 [S-03-E17, S-13-E03]. FAD phải giống hệt trên mọi node của 2 instance [S-07-E03, S-13-E02]; thiếu FAD hợp lệ thì Flex-Algo không hoạt động [S-07-E05]. Summary theo algorithm tại uPE biên theo 6.1.5 [DD-05].</p>
+<p>Đo delay link (performance measurement) bật trên mọi link transport [DD-08]. Trên N540X-16Z8Q2C-D chưa có trích đoạn tier A xác nhận link delay measurement (R-09, Q-28); kiểm chứng PoC-06.</p>
+<p>Không dùng generic metric vì tính năng 24.2.1 không gồm N540X-16Z8Q2C-D [S-13-E05]. Không dùng Flex-Algo bandwidth optimization vì là tính năng 24.4.1 [DD-08].</p>
+<p><strong>Quy tắc tô màu link cho plane 129/130</strong> [DD-09]:
+- Tô màu link theo 2 nửa ring ở cả 2 domain; gán màu từng link ở LLD.
+- Xét riêng link AGG-1 - AGG-2 và link UPEB-1 - UPEB-2: gán cho một plane hoặc dùng chung; dùng chung làm giảm tính disjoint.
+- Mỗi plane phải liên thông qua ranh giới, qua uPE biên khác nhau.
+- Trade-off mất backup TI-LFA trong plane đã được chấp nhận (R-14) [Gate 1 Q-23].</p>
+<p><strong>Bảng 25 – SR-PCE và BGP-LS</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Hạng mục</th>
+<th>Thiết kế</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mô hình ODN</td>
+<td>Chỉ PCE-delegated; không head-end computed, không PCE-initiated</td>
+<td>[DD-10] [S-04-E03, S-04-E05, S-04-E06]</td>
+</tr>
+<tr>
+<td>Số SR-PCE</td>
+<td>2, dự phòng</td>
+<td>[DD-10]</td>
+</tr>
+<tr>
+<td>Sản phẩm</td>
+<td>SR-PCE trên XRv 9000 (nền tảng khuyến nghị) hoặc SR-PCE thuộc Crosswork – TBD</td>
+<td>[DD-10] [S-06-E05] Q-18</td>
+</tr>
+<tr>
+<td>Vị trí PCE</td>
+<td>TBD</td>
+<td>Q-18</td>
+</tr>
+<tr>
+<td>Topology liên domain</td>
+<td>BGP-LS, mỗi IS-IS instance một instance-id</td>
+<td>[DD-10] [S-04-E10, S-02-E02, S-06-E04]</td>
+</tr>
+<tr>
+<td>Node cấp BGP-LS</td>
+<td>Tối thiểu 2 mỗi instance; đề xuất AGG-1/2 cho AGG-ACC, UPEB-1/2 cho CELL-SITE</td>
+<td>[DD-10]</td>
+</tr>
+<tr>
+<td>Head-end</td>
+<td>CSG, uPE, AGG</td>
+<td>[DD-10]</td>
+</tr>
+<tr>
+<td>Báo cáo SR policy</td>
+<td>Qua BGP-LS khi Crosswork cần (NCS 540 từ 24.1.1)</td>
+<td>[DD-10] [S-11-E04]</td>
+</tr>
+<tr>
+<td>Disjoint giữa head-end</td>
+<td>SR-PCE tính</td>
+<td>[DD-09, DD-10]</td>
+</tr>
+</tbody>
+</table></div>
+<p>SR-PCE dùng được Flex-Algo để tính đường multi-domain [S-06-E03]. Tuy nhiên chương SR-PCE trong config guide ASR 9000 ghi SR-PCE hỗ trợ MPLS data plane [S-06-E01]; cần tài liệu SR-PCE/Crosswork đúng phiên bản cho SRv6 (R-04, Q-31, PoC-08).</p>
+<p><strong>Bảng 26 – Ánh xạ ý định SLA -&gt; cơ chế</strong> (giá trị color cụ thể ở LLD)</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Ý định SLA</th>
+<th>Cơ chế</th>
+<th>SID dịch vụ</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mặc định</td>
+<td>Algo 0, không steering</td>
+<td>Locator Algo 0</td>
+<td>[DD-08, DD-14]</td>
+</tr>
+<tr>
+<td>Low-latency</td>
+<td>Automated Steering color -&gt; Flex-Algo 128</td>
+<td>Locator Algo 128</td>
+<td>[DD-08] [S-10-E21]</td>
+</tr>
+<tr>
+<td>Low-latency có ràng buộc E2E bổ sung</td>
+<td>ODN qua SR-PCE</td>
+<td>Theo policy</td>
+<td>[DD-08, DD-10]</td>
+</tr>
+<tr>
+<td>Disjoint cho cặp dịch vụ cố định</td>
+<td>Mỗi dịch vụ vào một plane 129 / 130</td>
+<td>Locator Algo 129 / 130</td>
+<td>[DD-09]</td>
+</tr>
+<tr>
+<td>Disjoint giữa head-end khác nhau</td>
+<td>ODN qua SR-PCE với ràng buộc disjoint</td>
+<td>Theo policy</td>
+<td>[DD-09, DD-10]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Fallback khi mất SR-PCE.</strong> ODN SRv6 phụ thuộc hoàn toàn SR-PCE, nên dịch vụ cần có đường fallback qua Flex-Algo hoặc Algo 0 [DD-10]. Hành vi policy đã có khi mất cả 2 PCE cần xác minh (R-05, Q-31, PoC-04). NCS 540 không hỗ trợ lập trình candidate path không active với SRv6-TE [S-11-E01].</p>
+<figure class="fig"><div class="mm"><pre class="mermaid">%% SR-D-06 – Flex-Algo / SR-TE (logical) – HLD v0.1, section 6.1.7 / 7.2
+%% Nguồn: DD-08, DD-09 (Gate 1 Q-23), DD-10. Sản phẩm và vị trí SR-PCE: TBD (Q-18).
+%% Gán màu từng link cho plane A/B: LLD. Giá trị color dịch vụ: LLD.
+flowchart TB
+  subgraph ALGO[&quot;Topology theo algorithm – FAD giống hệt trên mọi node của 2 instance&quot;]
+    A0[&quot;Algo 0 – IGP metric&lt;br/&gt;toàn bộ topology – lưu lượng mặc định&quot;]
+    A128[&quot;Flex-Algo 128 – metric delay&lt;br/&gt;toàn bộ topology – low-latency&lt;br/&gt;đo delay mọi link (R-09, Q-28)&quot;]
+    A129[&quot;Flex-Algo 129 – affinity&lt;br/&gt;plane A: link màu nửa ring A&quot;]
+    A130[&quot;Flex-Algo 130 – affinity&lt;br/&gt;plane B: link màu nửa ring B&quot;]
+    RULE[&quot;Quy tắc tô màu: 2 nửa ring ở cả 2 domain;&lt;br/&gt;xét link AGG-1 - AGG-2 và UPEB-1 - UPEB-2 (dùng chung làm giảm disjoint);&lt;br/&gt;mỗi plane liên thông qua ranh giới qua UPEB khác nhau&quot;]
+    A129 -.- RULE
+    A130 -.- RULE
+  end
+
+  subgraph CPL[&quot;Control plane SR-TE (vị trí TBD)&quot;]
+    PCE1[&quot;SR-PCE-1&quot;]
+    PCE2[&quot;SR-PCE-2&quot;]
+  end
+
+  subgraph AAI[&quot;Instance AGG-ACC&quot;]
+    AGG12[&quot;AGG-1, AGG-2&lt;br/&gt;(node cấp BGP-LS – đề xuất)&quot;]
+    UPEX[&quot;uPE (head-end)&quot;]
+  end
+  subgraph CSI[&quot;Instance CELL-SITE&quot;]
+    UPEB12[&quot;UPEB-1, UPEB-2&lt;br/&gt;(node cấp BGP-LS – đề xuất)&quot;]
+    CSGX[&quot;CSG-1, CSG-2 (head-end)&quot;]
+  end
+
+  AGG12 --&gt;|&quot;BGP-LS instance-id AGG-ACC&quot;| PCE1
+  AGG12 --&gt;|&quot;BGP-LS instance-id AGG-ACC&quot;| PCE2
+  UPEB12 --&gt;|&quot;BGP-LS instance-id CELL-SITE&quot;| PCE1
+  UPEB12 --&gt;|&quot;BGP-LS instance-id CELL-SITE&quot;| PCE2
+  CSGX -.-&gt;|&quot;PCEP – PCE-delegated&quot;| PCE1
+  UPEX -.-&gt;|&quot;PCEP – PCE-delegated&quot;| PCE1
+  CSGX -.-&gt;|&quot;PCEP&quot;| PCE2
+  UPEX -.-&gt;|&quot;PCEP&quot;| PCE2
+
+  STEER[&quot;Steering theo color:&lt;br/&gt;low-latency: AS tới Flex-Algo 128&lt;br/&gt;low-latency có ràng buộc E2E bổ sung: ODN qua SR-PCE&lt;br/&gt;disjoint cặp dịch vụ: plane 129 / 130&lt;br/&gt;disjoint giữa head-end khác nhau: ODN qua SR-PCE&quot;]
+  CPL -.- STEER
+
+  classDef agg fill:#7b3a10,color:#fff,stroke:#333;
+  classDef upe fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef upeb fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef cp fill:#eeeeee,color:#333,stroke:#666,stroke-dasharray: 4 3;
+  classDef note fill:#fffbe6,color:#333,stroke:#c9a800;
+  classDef algo fill:#f5f5f5,color:#333,stroke:#999;
+  class AGG12 agg;
+  class UPEX upe;
+  class UPEB12 upeb;
+  class CSGX csg;
+  class PCE1,PCE2 cp;
+  class RULE,STEER note;
+  class A0,A128,A129,A130 algo;
+</pre></div><figcaption><b>Hình 8 – SR-D-06 Flex-Algo / SR-TE</b> Nội dung: topology theo Algo 0/128/129/130; quy tắc tô màu; 2 SR-PCE; phiên BGP-LS từ AGG-1/2 và UPEB-1/2; phiên PCEP từ head-end; bảng steering theo color.</figcaption></figure>
+<p>Dữ liệu còn thiếu: Q-18 (PCE), Q-28 (delay N540X), Q-31 (SR-PCE SRv6 multi-domain).</p>
+<h3 id="s-6-1-8">6.1.8 BGP overlay, Route Reflector và nguyên tắc dịch vụ</h3>
+<p>Theo Gate 0 Q-16, section này chỉ nêu nguyên tắc. Dịch vụ overlay dùng BGP SRv6 services qua tối thiểu 2 RR, với behavior uSID theo loại dịch vụ [DD-11, DD-14].</p>
+<p><strong>Quyết định – Lý do – Hệ quả – Tham chiếu</strong></p>
+<ul>
+<li><strong>Quyết định:</strong> tối thiểu 2 RR ở 2 failure domain khác nhau; mọi PE peer tới cả 2 RR bằng loopback. Vị trí RR và số AS quyết định ở lượt dịch vụ [DD-11].</li>
+<li><strong>Lý do:</strong> cần RR dự phòng, không chung failure domain; dịch vụ chỉ ở mức nguyên tắc (Gate 0 Q-16).</li>
+<li><strong>Hệ quả:</strong> phiên BGP từ CSG tới RR phụ thuộc summary loopback qua uPE biên [DD-05]. DD-11 chỉ ở mức nguyên tắc/TBD (R-21).</li>
+<li><strong>Tham chiếu:</strong> [DD-11, DD-14] [S-03, S-10, S-23, INT-01].</li>
+</ul>
+<p><strong>Bảng 27 – Behavior SRv6 theo loại dịch vụ (nguyên tắc)</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Dịch vụ</th>
+<th>Behavior</th>
+<th>ASR 9010</th>
+<th>N540X-16Z8Q2C-D</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L3VPN Mobile backhaul, doanh nghiệp</td>
+<td>uDT4 / uDT6 per-VRF, hoặc uDT46 cho VRF dual-stack</td>
+<td>S-03-E22, S-03-E23, S-03-E24</td>
+<td>uDT6: S-10-E19; uDT46: chỉ INT-01</td>
+<td>[DD-14] R-07</td>
+</tr>
+<tr>
+<td>EVPN VPWS</td>
+<td>uDX2</td>
+<td>S-03-E25</td>
+<td>S-10-E18</td>
+<td>[DD-14]</td>
+</tr>
+<tr>
+<td>EVPN ELAN</td>
+<td>uDT2U / uDT2M</td>
+<td>S-03-E26</td>
+<td>Chỉ INT-01</td>
+<td>[DD-14] R-07</td>
+</tr>
+</tbody>
+</table></div>
+<p>Behavior chuẩn tương ứng được định nghĩa trong RFC 8986 (End.DT4, End.DT6, End.DX2, End.DT2M) [S-23-E01, S-23-E02, S-23-E03, S-23-E04].</p>
+<p>Nguyên tắc cấp SID và steering [DD-14]:
+- SID dịch vụ cấp từ locator Algo 0 hoặc locator Flex-Algo theo SLA.
+- Steering theo color: Automated Steering tới Flex-Algo hoặc ODN (Bảng 26) [S-04-E08].</p>
+<p><strong>Bảng 28 – Phần TBD của overlay</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Hạng mục</th>
+<th>Trạng thái</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vị trí RR (in-path trên AGG hay out-of-path)</td>
+<td>TBD – lượt dịch vụ</td>
+</tr>
+<tr>
+<td>Sản phẩm/nền tảng RR</td>
+<td>TBD</td>
+</tr>
+<tr>
+<td>Số AS</td>
+<td>TBD (Q-14)</td>
+</tr>
+<tr>
+<td>Address-family, cấu trúc peering</td>
+<td>TBD</td>
+</tr>
+<tr>
+<td>Số VRF/EVI, RT/RD, multihoming</td>
+<td>TBD (Q-20)</td>
+</tr>
+<tr>
+<td>Nguồn tier A/B cho BGP SRv6 services, RR</td>
+<td>Chưa có (Q-32)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Chi tiết dịch vụ để lượt thiết kế sau; hiện chưa có pack sp-services-vpn (Pack Update Proposal, R-16). Sơ đồ: dùng lại Hình 5 và Hình 6.</p>
+<h3 id="s-6-1-9">6.1.9 MTU</h3>
+<p><strong>Quyết định – Lý do – Hệ quả – Tham chiếu</strong></p>
+<ul>
+<li><strong>Quyết định:</strong> một giá trị MTU thống nhất trên mọi link transport của cả 2 domain, gồm link liên domain và link uPE biên [DD-12].</li>
+<li><strong>Lý do:</strong> Path MTU Discovery SRv6 trên NCS 540 không hỗ trợ dịch vụ L2VPN [S-10-E23], nên MTU phải thiết kế tĩnh.</li>
+<li><strong>Hệ quả:</strong> thiếu MTU gây drop gói L2VPN/EVPN (R-13). Giá trị cụ thể: TBD (Q-19).</li>
+<li><strong>Tham chiếu:</strong> [DD-12] [S-03, S-10].</li>
+</ul>
+<p><strong>Bảng 29 – Tiêu chí MTU</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Thành phần</th>
+<th>Nội dung</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Công thức</td>
+<td>MTU transport &gt;= MTU dịch vụ lớn nhất + IPv6 header 40 byte + SRH khi chèn (TI-LFA H-Insert, SRv6-TE nhiều carrier)</td>
+<td>[DD-12]</td>
+</tr>
+<tr>
+<td>Overhead SRH</td>
+<td>6 uSID mỗi carrier: 18 waypoint chỉ tốn 40 byte SRH</td>
+<td>[S-03-E29]</td>
+</tr>
+<tr>
+<td>PMTUD</td>
+<td>Không dựa vào PMTUD cho dịch vụ L2</td>
+<td>[DD-12] [S-10-E23]</td>
+</tr>
+<tr>
+<td>Giá trị MTU</td>
+<td>TBD</td>
+<td>Q-19</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s-6-1-10">6.1.10 Giao tiếp với mạng ngoài phạm vi</h3>
+<p>HLD chỉ ghi điểm handoff tới VN-2 và không thiết kế interworking, vì VN-2 ngoài phạm vi (CON-09) [DD-13]. Khối nội bộ không được quảng bá ra VN-2 [DD-13, DD-16].</p>
+<p><strong>Bảng 30 – Điểm handoff</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Node trong phạm vi</th>
+<th>Node ngoài phạm vi</th>
+<th>Thiết kế</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AGG-1</td>
+<td>PE VN-2 số 1</td>
+<td>Chỉ ghi điểm handoff; phương thức TBD lượt sau</td>
+</tr>
+<tr>
+<td>AGG-2</td>
+<td>PE VN-2 số 2</td>
+<td>Chỉ ghi điểm handoff; phương thức TBD lượt sau</td>
+</tr>
+</tbody>
+</table></div>
+<p>Không quảng bá khối SRv6 locator, loopback, link ra VN-2, trừ khi lượt thiết kế dịch vụ yêu cầu [DD-13]. Lọc biên liên quan được nêu ở chương 8 [DD-16]. Sơ đồ: Hình 2 (SR-D-01).</p>
+<p>Dữ liệu còn thiếu: xác nhận A-09 (Q-21).</p>
+<hr />
+<h2 id="s-7">7 Luồng lưu lượng và dịch vụ đầu-cuối</h2>
+<h3 id="s-7-1">7.1 Luồng transport Algo 0 CSG -&gt; AGG/uPE (liên domain)</h3>
+<p>Lưu lượng liên domain đi theo summary locator do 2 uPE biên quảng bá, nên CSG không cần biết từng locator của AGG-ACC [DD-05]. Đường đi dựa trên forward longest-prefix-match của SRv6 [S-03-E13].</p>
+<p><strong>Bảng 31 – Các bước luồng Algo 0</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Bước</th>
+<th>Vị trí</th>
+<th>Hành vi</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>CSG-1</td>
+<td>Encap SRv6, địa chỉ đích là uSID locator của PE đích, nằm trong summary AGG-ACC (ví dụ fdbb:0:100::/40)</td>
+<td>[DD-05, DD-02, DD-06]</td>
+</tr>
+<tr>
+<td>2</td>
+<td>CELL-SITE</td>
+<td>Gói đi theo summary AGG-ACC tới UPEB-1 hoặc UPEB-2</td>
+<td>[DD-05] [S-01-E05]</td>
+</tr>
+<tr>
+<td>3</td>
+<td>UPEB-x</td>
+<td>Forward theo longest-prefix-match tới route /48 cụ thể trong AGG-ACC</td>
+<td>[S-03-E13]</td>
+</tr>
+<tr>
+<td>4</td>
+<td>PE đích</td>
+<td>Xử lý SID dịch vụ (nguyên tắc 6.1.8)</td>
+<td>[DD-14]</td>
+</tr>
+<tr>
+<td>Ngược</td>
+<td>AGG-ACC -&gt; CSG</td>
+<td>Theo summary CELL-SITE (ví dụ fdbb:0:200::/40) do 2 uPE biên quảng bá</td>
+<td>[DD-05]</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="fig"><div class="mm"><pre class="mermaid">%% SR-D-04a – Luồng end-to-end giữa domain, Algo 0 (logical) – HLD v0.1, section 7.1 (tham chiếu 6.1.5, 6.1.8)
+%% Nguồn: DD-05, DD-02, DD-06; S-03-E13 (longest-prefix-match). Địa chỉ là ví dụ ULA (DD-06).
+flowchart LR
+  CSG1[&quot;CSG-1 (head-end)&lt;br/&gt;encap SRv6: DA = uSID locator đích&quot;]
+  UPEB[&quot;UPEB-1 hoặc UPEB-2&lt;br/&gt;forward theo longest-prefix-match&quot;]
+  ACC[&quot;Instance AGG-ACC&lt;br/&gt;(ring ngoài / ring trong)&quot;]
+  PE[&quot;PE đích: UPE-x hoặc AGG-x&lt;br/&gt;locator trong fdbb:0:100::/40&quot;]
+
+  CSG1 --&gt;|&quot;1. trong CELL-SITE: đi theo summary AGG-ACC fdbb:0:100::/40 do 2 UPEB quảng bá&quot;| UPEB
+  UPEB --&gt;|&quot;2. trong AGG-ACC: route cụ thể /48 của PE đích&quot;| ACC
+  ACC --&gt;|&quot;3. tới PE đích, xử lý SID dịch vụ (nguyên tắc – 6.1.8)&quot;| PE
+  PE -.-&gt;|&quot;chiều ngược: theo summary CELL-SITE fdbb:0:200::/40 do 2 UPEB quảng bá vào AGG-ACC&quot;| CSG1
+
+  classDef upe fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef upeb fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef dom fill:#f5f5f5,color:#333,stroke:#999;
+  class CSG1 csg;
+  class UPEB upeb;
+  class PE upe;
+  class ACC dom;
+</pre></div><figcaption><b>Hình 5 – SR-D-04a Luồng end-to-end Algo 0</b></figcaption></figure>
+<h3 id="s-7-2">7.2 Luồng low-latency và disjoint</h3>
+<p>Dịch vụ cần low-latency hoặc disjoint được cấp SID từ locator Flex-Algo tương ứng, nên đường đi theo topology của algorithm đó qua summary theo algorithm [DD-08, DD-09]. Cặp dịch vụ disjoint đi 2 plane 129/130; disjoint giữa head-end khác nhau do SR-PCE tính [Gate 1 Q-23].</p>
+<p><strong>Bảng 32 – Luồng theo algorithm</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Loại</th>
+<th>Cơ chế</th>
+<th>Đi qua ranh giới</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Low-latency</td>
+<td>SID từ locator Algo 128; Automated Steering tới Flex-Algo</td>
+<td>Summary Algo 128 /40 tại uPE biên</td>
+<td>[DD-08] [S-01-E15, S-10-E21]</td>
+</tr>
+<tr>
+<td>Disjoint cặp dịch vụ</td>
+<td>Dịch vụ 1 dùng locator Algo 129, dịch vụ 2 dùng Algo 130</td>
+<td>Summary Algo 129, 130 tại uPE biên khác nhau</td>
+<td>[DD-09] [S-13-E04]</td>
+</tr>
+<tr>
+<td>Disjoint giữa head-end</td>
+<td>ODN với ràng buộc disjoint, SR-PCE tính</td>
+<td>Topology 2 instance qua BGP-LS</td>
+<td>[DD-09, DD-10] [S-06-E03]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Redistribution summary theo algorithm giữa 2 instance chỉ có trong S-01 (R-02); kiểm chứng PoC-01. Delay trên N540X chưa được xác nhận (Q-28, PoC-06). Sơ đồ: Hình 8 (SR-D-06).</p>
+<h3 id="s-7-3">7.3 Luồng ODN qua SR-PCE</h3>
+<p>ODN SRv6 dùng SR-PCE tính đường cho cả intra-domain và inter-domain, theo thiết kế CST [S-01-E23, S-01-E24] và giới hạn PCE-delegated của ASR 9000 [S-04-E03]. Head-end delegate tính đường vì không có đủ topology liên domain [S-04-E11].</p>
+<p><strong>Bảng 33 – Chuỗi sự kiện ODN</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Bước</th>
+<th>Sự kiện</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>PE đích quảng bá route dịch vụ BGP kèm color, qua RR</td>
+<td>[DD-10, DD-11, DD-14]</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Head-end nhận route; color khớp ODN template, tạo SRv6 policy</td>
+<td>[DD-10]</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Head-end delegate tính đường tới SR-PCE qua PCEP</td>
+<td>[S-04-E03, S-04-E11]</td>
+</tr>
+<tr>
+<td>4</td>
+<td>SR-PCE tính đường trên topology 2 instance học qua BGP-LS</td>
+<td>[S-04-E10, S-06-E02]</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Head-end nhận segment list uSID (protected segments), cài policy với binding SID uB6</td>
+<td>[S-04-E09, S-11-E02]</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Automated Steering đưa lưu lượng dịch vụ vào policy</td>
+<td>[S-04-E08]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Phụ thuộc và fallback: mất 1 SR-PCE thì dùng SR-PCE còn lại; mất cả 2 thì fallback Flex-Algo hoặc Algo 0, hành vi policy cần xác minh [DD-10] (R-05, Q-31, PoC-04).</p>
+<figure class="fig"><div class="mm"><pre class="mermaid">%% SR-D-04b – Biến thể ODN qua SR-PCE (logical) – HLD v0.1, section 7.3
+%% Nguồn: DD-10, DD-11, DD-14; S-01-E23, S-01-E24, S-04-E03, S-04-E08, S-04-E09, S-04-E10, S-04-E11, S-11-E02.
+%% Sản phẩm/vị trí SR-PCE: TBD (Q-18). RR: TBD (DD-11).
+sequenceDiagram
+  autonumber
+  participant EG as PE đích (egress)
+  participant RR as RR (TBD)
+  participant HE as Head-end (CSG, uPE hoặc AGG)
+  participant PCE as SR-PCE-1 / SR-PCE-2
+  EG-&gt;&gt;RR: Quảng bá route dịch vụ BGP kèm color
+  RR-&gt;&gt;HE: Phản xạ route có color
+  HE-&gt;&gt;HE: Color khớp ODN template, tạo SRv6 policy
+  HE-&gt;&gt;PCE: PCEP – delegate tính đường (PCE-delegated)
+  Note over PCE: Topology 2 instance AGG-ACC và CELL-SITE qua BGP-LS, mỗi instance một instance-id
+  PCE-&gt;&gt;HE: Segment list uSID liên domain (protected segments)
+  HE-&gt;&gt;HE: Cài policy (binding SID uB6), Automated Steering lưu lượng dịch vụ
+  Note over HE,PCE: Mất cả 2 SR-PCE – hành vi policy cần xác minh (R-05, Q-31, PoC-04), fallback Flex-Algo hoặc Algo 0
+</pre></div><figcaption><b>Hình 6 – SR-D-04b Biến thể ODN qua SR-PCE</b></figcaption></figure>
+<p>Dữ liệu còn thiếu: Q-18, Q-31.</p>
+<h3 id="s-7-4">7.4 Điểm handoff VN-2</h3>
+<p>Lưu lượng dịch vụ ra ngoài phạm vi đi qua AGG-1 hoặc AGG-2 theo giả định A-09 [DD-13]. Phương thức handoff dịch vụ để lượt sau; A-09 chờ xác nhận (Q-21).</p>
+<hr />
+<h2 id="s-8">8 Bảo mật</h2>
+<p>Bảo mật ở mức nguyên tắc: lọc biên SRv6 tại AGG hướng VN-2 và bảo vệ control/management plane trên mọi node [DD-16]. Lý do: AGG - VN-2 là điểm biên duy nhất ra ngoài (CON-09) và không có Internet (CON-11).</p>
+<p><strong>Quyết định – Lý do – Hệ quả – Tham chiếu</strong></p>
+<ul>
+<li><strong>Quyết định:</strong> (1) không quảng bá và lọc gói có đích thuộc khối SRv6 locator, loopback, link tại interface AGG hướng VN-2; (2) bảo vệ control plane và management plane trên mọi node; (3) xác thực IS-IS và BGP, mức độ chờ Q-12 [DD-16].</li>
+<li><strong>Lý do:</strong> điểm biên duy nhất là AGG - VN-2; chưa có yêu cầu bảo mật cụ thể (Q-12).</li>
+<li><strong>Hệ quả:</strong> DD-16 ở mức nguyên tắc/TBD (R-23).</li>
+<li><strong>Tham chiếu:</strong> [DD-16] [S-10-E05].</li>
+</ul>
+<p>Lưu ý platform: một số biến thể NCS 540 không cho SRv6 và IPv6 ACL cùng hoạt động [S-10-E05]. N540X-16Z8Q2C-D không nằm trong danh sách loại trừ đó; điều này chỉ là suy ra, cần kiểm tra (R-23).</p>
+<p><strong>Bảng 34 – Phần TBD bảo mật</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Hạng mục</th>
+<th>Trạng thái</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chính sách lọc chi tiết, vị trí áp dụng ngoài AGG</td>
+<td>TBD (Q-12)</td>
+</tr>
+<tr>
+<td>Bảo vệ control plane (LPTS/CoPP) và giá trị</td>
+<td>TBD (Q-12)</td>
+</tr>
+<tr>
+<td>Mức xác thực IS-IS/BGP</td>
+<td>TBD (Q-12)</td>
+</tr>
+<tr>
+<td>Nguồn tier A/B cho lọc SRv6 biên</td>
+<td>Chưa có (Q-32)</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s-9">9 High availability và failure domain</h2>
+<p>Thiết kế loại bỏ single point of failure bằng ring two-connected, cặp AGG, cặp uPE biên, 2 SR-PCE và tối thiểu 2 RR [DD-04, DD-05, DD-10, DD-11]. Bảo vệ trong instance dùng TI-LFA; qua ranh giới dùng UPA [DD-07, DD-05].</p>
+<p><strong>Bảng 35 – Failure domain và hành vi khi lỗi</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Sự cố</th>
+<th>Cơ chế</th>
+<th>Kết quả</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Link trên ring AGG-ACC hoặc CELL-SITE</td>
+<td>TI-LFA link protection</td>
+<td>Chuyển sang backup trong instance</td>
+<td>[DD-07]</td>
+</tr>
+<tr>
+<td>Node uPE / CSG</td>
+<td>TI-LFA (link protection mặc định; node protection chờ Q-15)</td>
+<td>Lưu lượng qua node khác trên ring</td>
+<td>[DD-07] [S-03-E18]</td>
+</tr>
+<tr>
+<td>Một uPE biên</td>
+<td>uPE biên còn lại giữ summary 2 chiều; UPA cho locator node lỗi</td>
+<td>Reachability liên domain giữ nguyên</td>
+<td>[DD-05] [S-01-E14]</td>
+</tr>
+<tr>
+<td>Một AGG</td>
+<td>AGG còn lại</td>
+<td>Handoff VN-2 còn 1 đường</td>
+<td>[DD-04, DD-13]</td>
+</tr>
+<tr>
+<td>Link AGG-1 - AGG-2</td>
+<td>TI-LFA sang đường dài hơn qua ring</td>
+<td>2 ring AGG-ACC vẫn liên thông qua nhau</td>
+<td>[DD-04]</td>
+</tr>
+<tr>
+<td>Link UPEB-1 - UPEB-2</td>
+<td>Lỗi đồng thời 2 instance; TI-LFA mỗi instance tự xử lý</td>
+<td>Ring CELL-SITE thành chuỗi, vẫn liên thông</td>
+<td>[DD-04, DD-07]</td>
+</tr>
+<tr>
+<td>Một SR-PCE</td>
+<td>SR-PCE thứ hai</td>
+<td>ODN tiếp tục</td>
+<td>[DD-10]</td>
+</tr>
+<tr>
+<td>Cả 2 SR-PCE</td>
+<td>Fallback Flex-Algo / Algo 0</td>
+<td>Hành vi policy cần xác minh</td>
+<td>[DD-10] R-05</td>
+</tr>
+<tr>
+<td>Một RR</td>
+<td>RR thứ hai</td>
+<td>Overlay tiếp tục</td>
+<td>[DD-11]</td>
+</tr>
+<tr>
+<td>Lỗi kép trên cùng ring</td>
+<td>–</td>
+<td>Node giữa 2 điểm lỗi bị cô lập (ghi nhận)</td>
+<td>[DD-04]</td>
+</tr>
+<tr>
+<td>Mục tiêu hội tụ / SLA</td>
+<td>–</td>
+<td>TBD</td>
+<td>Q-15</td>
+</tr>
+</tbody>
+</table></div>
+<p>Sơ đồ: Hình 7 (SR-D-05). Dữ liệu còn thiếu: Q-15.</p>
+<hr />
+<h2 id="s-10">10 QoS và hiệu năng</h2>
+<p>Chương này chưa thiết kế QoS vì chưa có class dịch vụ, băng thông và tốc độ link (Q-08). Thiết kế chỉ nêu tiêu chí cần thu thập, không tự đặt giá trị (CON-04).</p>
+<p><strong>Bảng 36 – Tiêu chí cần thu thập</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Tiêu chí</th>
+<th>Trạng thái</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Class dịch vụ: Mobile backhaul, L3VPN doanh nghiệp, EVPN</td>
+<td>TBD (Q-08)</td>
+</tr>
+<tr>
+<td>Băng thông, tốc độ link từng lớp, mô hình lưu lượng</td>
+<td>TBD (Q-08)</td>
+</tr>
+<tr>
+<td>Cách marking khi encap SRv6</td>
+<td>TBD (Q-08)</td>
+</tr>
+<tr>
+<td>Yêu cầu độ trễ cho dịch vụ low-latency</td>
+<td>TBD (Q-08)</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s-11">11 Quản trị, giám sát, tự động hóa (pack common-mgmt-ops)</h2>
+<p>Toàn bộ chương này ở mức tiêu chí/TBD, được kiến trúc sư approve tại Gate 1 [DD-17..DD-21]. Lý do: chưa có dữ liệu OOB, AAA, NTP, NMS và tự động hóa (Q-09, Q-10, Q-11).</p>
+<h3 id="s-11-1">11.1 Mạng quản trị (OOB / in-band)</h3>
+<p>Mô hình quản trị chưa chốt; hướng tạm là OOB tại site AGG/uPE nếu có sẵn và in-band qua management VRF cho CSG [DD-17]. Lựa chọn phụ thuộc hạ tầng OOB hiện có (Q-09).</p>
+<p><strong>Bảng 37 – Tiêu chí chọn mô hình quản trị</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Tiêu chí</th>
+<th>Ghi chú</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cần truy cập khi data plane lỗi</td>
+<td>Ưu tiên OOB</td>
+</tr>
+<tr>
+<td>Có mạng OOB sẵn ở site AGG/uPE/CSG</td>
+<td>Q-09</td>
+</tr>
+<tr>
+<td>Chi phí cáp tại cell-site</td>
+<td>Ảnh hưởng lựa chọn cho CSG</td>
+</tr>
+</tbody>
+</table></div>
+<p>Rủi ro: nếu CSG chỉ quản trị in-band thì mất quản trị khi ring cell-site bị cô lập (R-20). Khối địa chỉ quản trị dự phòng ở Bảng 17 [DD-06].</p>
+<figure class="fig"><div class="mm"><pre class="mermaid">%% MGMT-D-01 – Mạng quản trị (logical) – HLD v0.1, section 11.1
+%% Nguồn: DD-17 (mức tiêu chí/TBD). Sơ đồ KHUNG theo hướng tạm – vẽ lại khi có Q-09.
+flowchart LR
+  subgraph NOC[&quot;Hệ thống quản trị VNPT – TBD (Q-09, Q-10)&quot;]
+    NMS[&quot;NMS / collector&quot;]
+    AAA[&quot;AAA&quot;]
+    NTP[&quot;NTP&quot;]
+  end
+  OOB[&quot;Mạng OOB&lt;br/&gt;(hướng tạm: nếu có sẵn tại site AGG/uPE)&quot;]
+  subgraph AAS[&quot;Site AGG / uPE / UPEB – ASR 9010&quot;]
+    AGGM[&quot;Cổng quản trị AGG, uPE, UPEB&quot;]
+  end
+  subgraph CSS[&quot;Site cell-site – N540X-16Z8Q2C-D&quot;]
+    CSGM[&quot;CSG-1, CSG-2&lt;br/&gt;management VRF&quot;]
+  end
+  INB[&quot;In-band: management VRF truyền trên SRv6&lt;br/&gt;(hướng tạm cho CSG; rủi ro R-20)&quot;]
+  GW[&quot;Điểm nối management VRF tới hệ thống quản trị – TBD&quot;]
+
+  AGGM ---|&quot;OOB (hướng tạm)&quot;| OOB
+  OOB --- NOC
+  CSGM -.-&gt;|&quot;in-band&quot;| INB
+  INB -.-&gt; GW
+  GW -.- NOC
+
+  classDef tbd fill:#eeeeee,color:#333,stroke:#666,stroke-dasharray: 4 3;
+  classDef agg fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  class NMS,AAA,NTP,OOB,INB,GW tbd;
+  class AGGM agg;
+  class CSGM csg;
+</pre></div><figcaption><b>Hình 9 – MGMT-D-01 Mạng quản trị</b> Sơ đồ khung theo hướng tạm, vẽ lại khi có Q-09.</figcaption></figure>
+<h3 id="s-11-2">11.2 AAA và kiểm soát truy cập thiết bị</h3>
+<p>Thiết bị dùng 2 máy chủ AAA và luôn có tài khoản local fallback; giao thức chưa chốt [DD-18]. Tiêu chí chọn: hệ thống AAA hiện có của VNPT, nhu cầu command authorization và accounting (Q-09).</p>
+<p>Phần TBD: giao thức (TACACS+ hay RADIUS), máy chủ và vị trí, mức authorization/accounting (R-24). Sơ đồ: Hình 10 (MGMT-D-02, phần AAA).</p>
+<h3 id="s-11-3">11.3 Đồng bộ thời gian</h3>
+<p>Đồng hồ thiết bị dùng NTP với tối thiểu 2 nguồn độc lập; PTP/SyncE ngoài phạm vi HLD (CON-10) [DD-19]. Máy chủ NTP và phân cấp chờ Q-09.</p>
+<p>Nếu mạng di động cần phase sync thì phải có lượt hoặc pack riêng; HLD này không thiết kế timing (R-25). Sơ đồ: Hình 10 (MGMT-D-02, phần NTP).</p>
+<h3 id="s-11-4">11.4 Giám sát, logging, telemetry</h3>
+<p>Mô hình giám sát chưa chốt; tiêu chí gồm NMS/OSS hiện có, độ phân giải dữ liệu và nhu cầu giám sát riêng SRv6 [DD-20]. Hệ thống cụ thể chờ Q-10.</p>
+<p><strong>Bảng 38 – KPI giám sát riêng SRv6 (tiêu chí)</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>KPI</th>
+<th>Mục đích</th>
+<th>Liên quan</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Delay link cho Flex-Algo 128</td>
+<td>Theo dõi đường low-latency</td>
+<td>[DD-08]</td>
+</tr>
+<tr>
+<td>Trạng thái SR policy (qua SR-PCE/Crosswork nếu dùng)</td>
+<td>Theo dõi ODN</td>
+<td>[DD-10] Q-18</td>
+</tr>
+<tr>
+<td>Sự kiện UPA</td>
+<td>Phát hiện lỗi PE đích, uPE biên</td>
+<td>[DD-05]</td>
+</tr>
+<tr>
+<td>Adjacency 2 instance tại uPE biên</td>
+<td>Phát hiện lỗi ranh giới</td>
+<td>[DD-03]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Rủi ro: thiếu giám sát đặc thù SRv6 làm chậm phát hiện lỗi redistribution/UPA (R-26). Sơ đồ: Hình 10 (MGMT-D-02).</p>
+<figure class="fig"><div class="mm"><pre class="mermaid">%% MGMT-D-02 – Luồng dịch vụ quản trị (logical) – HLD v0.1, section 11.2 - 11.4
+%% Nguồn: DD-18, DD-19, DD-20, DD-10 (mức tiêu chí/TBD). Sơ đồ KHUNG – vẽ lại khi có Q-09, Q-10, Q-18.
+flowchart LR
+  DEV[&quot;Thiết bị: AGG, uPE, UPEB (ASR 9010)&lt;br/&gt;CSG (N540X-16Z8Q2C-D)&quot;]
+  AAA1[&quot;AAA-1&quot;]
+  AAA2[&quot;AAA-2&quot;]
+  LOCAL[&quot;Tài khoản local fallback&quot;]
+  NTP1[&quot;NTP nguồn 1&quot;]
+  NTP2[&quot;NTP nguồn 2 (độc lập)&quot;]
+  COL[&quot;Syslog / SNMP / telemetry collector – TBD (Q-10)&quot;]
+  PCEM[&quot;Giám sát SR policy qua SR-PCE / Crosswork – nếu dùng (Q-18)&quot;]
+  PTP[&quot;PTP / SyncE – ngoài phạm vi (CON-10)&quot;]
+
+  DEV --&gt;|&quot;AAA – giao thức TBD (Q-09)&quot;| AAA1
+  DEV --&gt;|&quot;AAA – giao thức TBD (Q-09)&quot;| AAA2
+  DEV -.-&gt;|&quot;khi mất AAA&quot;| LOCAL
+  DEV --&gt;|&quot;NTP&quot;| NTP1
+  DEV --&gt;|&quot;NTP&quot;| NTP2
+  DEV --&gt;|&quot;log, counter, KPI SRv6: delay Flex-Algo, SR policy, UPA, adjacency 2 instance&quot;| COL
+  DEV -.-&gt;|&quot;BGP-LS báo cáo SR policy&quot;| PCEM
+
+  classDef dev fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef tbd fill:#eeeeee,color:#333,stroke:#666,stroke-dasharray: 4 3;
+  classDef out fill:#ffffff,color:#999,stroke:#bbb,stroke-dasharray: 2 2;
+  class DEV dev;
+  class AAA1,AAA2,LOCAL,NTP1,NTP2,COL,PCEM tbd;
+  class PTP out;
+</pre></div><figcaption><b>Hình 10 – MGMT-D-02 Luồng dịch vụ quản trị</b> Sơ đồ khung: AAA x2 + local fallback, NTP x2, collector syslog/SNMP/telemetry, giám sát SR policy; PTP/SyncE ngoài phạm vi.</figcaption></figure>
+<h3 id="s-11-5">11.5 Tự động hóa và quản lý cấu hình</h3>
+<p>Mức tự động hóa chưa chốt; tiêu chí là kỹ năng đội vận hành, công cụ hiện có và API NETCONF/YANG của IOS XR [DD-21]. Dữ liệu chờ Q-11.</p>
+<p>Rủi ro: cấu hình thủ công route-policy/prefix-set redistribution 2 chiều tại 2 uPE biên dễ sai (R-27, liên quan R-12).</p>
+<h3 id="s-11-6">11.6 Sao lưu cấu hình và nâng cấp phần mềm</h3>
+<p>Release phần mềm cố định IOS-XR 24.2.21 cho cả 2 platform (CON-08) [DD-01, DD-02]. Quy trình sao lưu và nâng cấp chờ thông tin vận hành (Q-11).</p>
+<p>Khi dựng mới CSG, phải bật hw-module profile micro-segment f3216 rồi reload trước khi cấu hình SRv6 [S-10-E02, S-10-E03].</p>
+<hr />
+<h2 id="s-12">12 Scale và tăng trưởng</h2>
+<p>Mô hình đại diện nằm rất xa giới hạn công bố của platform, nên scale không phải ràng buộc của thiết kế hiện tại [DD-02, DD-03, DD-06]. Định cỡ mở rộng chưa làm được vì chưa có dự báo (Q-17).</p>
+<p><strong>Bảng 39 – Đối chiếu scale</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Hạng mục</th>
+<th>Thiết kế</th>
+<th>Giới hạn / khuyến nghị</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Node trong instance AGG-ACC</td>
+<td>9</td>
+<td>&lt;= 2000 router mỗi IGP domain</td>
+<td>[S-01-E27]</td>
+</tr>
+<tr>
+<td>Node trong instance CELL-SITE</td>
+<td>4</td>
+<td>&lt;= 2000 router mỗi IGP domain</td>
+<td>[S-01-E27]</td>
+</tr>
+<tr>
+<td>IS-IS instance trên uPE biên</td>
+<td>2</td>
+<td>Tới 32 instance</td>
+<td>[S-09-E01]</td>
+</tr>
+<tr>
+<td>uSID locator mỗi node</td>
+<td>4</td>
+<td>8</td>
+<td>[S-03-E06, S-10-E11]</td>
+</tr>
+<tr>
+<td>Locator Flex-Algo</td>
+<td>3 (128/129/130)</td>
+<td>8</td>
+<td>[S-03-E16, S-10-E11]</td>
+</tr>
+<tr>
+<td>uSID block toàn mạng</td>
+<td>4</td>
+<td>64</td>
+<td>[S-03-E07, S-10-E08]</td>
+</tr>
+<tr>
+<td>Cấu trúc domain x node</td>
+<td>2 domain</td>
+<td>255 domain x 255 node</td>
+<td>[S-01-E20]</td>
+</tr>
+<tr>
+<td>SR policy, SID dịch vụ</td>
+<td>TBD</td>
+<td>TBD</td>
+<td>Q-20</td>
+</tr>
+<tr>
+<td>Scale N540X-16Z8Q2C-D (FIB, SID, policy)</td>
+<td>–</td>
+<td>Không có Verified Scalability Guide công khai</td>
+<td>[S-20] R-10</td>
+</tr>
+</tbody>
+</table></div>
+<p>Khi thêm ring CSG mới, có thể thêm node vào CELL-SITE hoặc cấp domain-id mới; quyết định khi có Q-17 [DD-06].</p>
+<hr />
+<h2 id="s-13">13 Chuyển đổi và triển khai theo giai đoạn</h2>
+<h3 id="s-13-1">13.1 Thứ tự dựng mới</h3>
+<p>Không có migration vì dự án là greenfield; section này chỉ nêu thứ tự dựng mới khuyến nghị [DD-01]. Thứ tự đặt PoC trước LLD và bật hw-module profile trên CSG trước khi cấu hình SRv6 [DD-02] [S-10-E02].</p>
+<p><strong>Bảng 40 – Thứ tự dựng mới</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Bước</th>
+<th>Nội dung</th>
+<th>Tham chiếu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>PoC đạt (13.2)</td>
+<td>[Gate 1 Q-30]</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Viết LLD</td>
+<td>–</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Bật hw-module profile micro-segment f3216 trên NCS 540, reload</td>
+<td>[S-10-E02, S-10-E03]</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Dựng IS-IS từng instance (AGG-ACC, CELL-SITE)</td>
+<td>[DD-03]</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Redistribution, summary, UPA tại uPE biên</td>
+<td>[DD-05]</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Flex-Algo và đo delay</td>
+<td>[DD-08, DD-09]</td>
+</tr>
+<tr>
+<td>7</td>
+<td>SR-PCE và BGP-LS</td>
+<td>[DD-10]</td>
+</tr>
+<tr>
+<td>8</td>
+<td>RR (lượt dịch vụ)</td>
+<td>[DD-11]</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s-13-2">13.2 PoC trước LLD (điều kiện bắt buộc)</h3>
+<p>PoC trên lab là điều kiện bắt buộc trước khi viết LLD, theo quyết định của kiến trúc sư [Gate 1 Q-30]. Lý do: giải pháp liên domain dựa trên S-01 kiểm chứng ở 7.8.1 [S-01-E01], và một số điểm hỗ trợ chỉ có xác nhận internal [INT-01].</p>
+<p>Phạm vi lab tối thiểu:
+- ASR 9010 line card thế hệ 5 và N540X-16Z8Q2C-D, IOS-XR 24.2.21.
+- Dựng thu nhỏ 2 instance AGG-ACC/CELL-SITE với 2 uPE biên, link UPEB-1 - UPEB-2 thuộc 2 instance và link AGG-1 - AGG-2.
+- Tối thiểu 1 SR-PCE.</p>
+<p>Tiêu chí đạt/không đạt của từng test do kiến trúc sư duyệt trong kế hoạch PoC. Kết quả không đạt thì quay lại decision tương ứng trước LLD.</p>
+<p><strong>Bảng 41 – Danh sách test PoC</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Nội dung test</th>
+<th>Decision</th>
+<th>Rủi ro / câu hỏi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PoC-01</td>
+<td>Summary locator /40 theo từng algorithm (Algo 0, 128, 129, 130) và summary loopback tại 2 uPE biên; redistribution 2 chiều giữa 2 IS-IS instance giữ nguyên algorithm trên 24.2.21; route-policy prefix-set/tag chặn quảng bá ngược (kể cả qua link UPEB-1 - UPEB-2 dùng chung)</td>
+<td>DD-05, DD-06, DD-08, DD-09</td>
+<td>R-02, R-03, R-12</td>
+</tr>
+<tr>
+<td>PoC-02</td>
+<td>UPA (adv-unreachable) trên summary, redistribute qua ranh giới; PE đầu vào ở domain kia chuyển mạch khi PE đích/uPE biên lỗi</td>
+<td>DD-05, DD-07</td>
+<td>R-03, R-08, R-18</td>
+</tr>
+<tr>
+<td>PoC-03</td>
+<td>Locator/loopback uPE biên đến được từ CSG qua summary AGG-ACC (Q-27); đường đi khi lỗi một uPE biên</td>
+<td>DD-05, DD-06</td>
+<td>R-17</td>
+</tr>
+<tr>
+<td>PoC-04</td>
+<td>ODN SRv6 PCE-delegated từ CSG và từ uPE/AGG qua SR-PCE, đường inter-domain qua 2 instance (BGP-LS mỗi instance một instance-id); disjoint giữa 2 head-end khác nhau; hành vi policy khi mất 1 và cả 2 SR-PCE</td>
+<td>DD-10, DD-09</td>
+<td>R-04, R-05, R-06, Q-31</td>
+</tr>
+<tr>
+<td>PoC-05</td>
+<td>TI-LFA SRv6 (link protection, microloop avoidance) trong từng instance cho Algo 0 và 128; TI-LFA trong dual-plane Flex-Algo 129/130 – xác nhận/đo mức mất backup trong plane</td>
+<td>DD-07, DD-09</td>
+<td>R-14</td>
+</tr>
+<tr>
+<td>PoC-06</td>
+<td>Link delay measurement (performance measurement) trên N540X-16Z8Q2C-D cho Flex-Algo 128 metric delay</td>
+<td>DD-08</td>
+<td>R-09, Q-28</td>
+</tr>
+<tr>
+<td>PoC-07</td>
+<td>Độ sâu SID trên N540X-16Z8Q2C-D: Max-H-Insert/Max-H-Encap thực tế, cách đếm SID/uSID; repair list TI-LFA dài nhất trên ring CELL-SITE và segment list ODN dài nhất từ CSG</td>
+<td>DD-02, DD-07, DD-10</td>
+<td>R-01, Q-29</td>
+</tr>
+<tr>
+<td>PoC-08</td>
+<td>SR-PCE (sản phẩm/phiên bản dự kiến – Q-18) tính đường SRv6 multi-domain (đối chiếu S-06-E01 ghi MPLS data plane)</td>
+<td>DD-10</td>
+<td>R-04, Q-31</td>
+</tr>
+<tr>
+<td>PoC-09</td>
+<td>Các điểm chỉ dựa trên INT-01: uSID F3216 + hw-module profile trên N540X, IS-IS multi-instance trên 2 platform, SRv6-TE/ODN trên N540X; uDT46/EVPN ELAN trên N540X (smoke test, chi tiết ở lượt dịch vụ)</td>
+<td>DD-01, DD-02, DD-03, DD-10, DD-14</td>
+<td>R-06, R-07, R-19</td>
+</tr>
+<tr>
+<td>PoC-10</td>
+<td>Hành vi khi lỗi link UPEB-1 - UPEB-2 (ảnh hưởng đồng thời 2 instance) và link AGG-1 - AGG-2</td>
+<td>DD-04, DD-07</td>
+<td>R-12, R-14</td>
+</tr>
+</tbody>
+</table></div>
+<p>Dữ liệu còn thiếu: lịch và nguồn lực lab; sản phẩm SR-PCE (Q-18); tiêu chí đạt (kiến trúc sư duyệt). Q-28, Q-29, Q-31 xác minh song song với Cisco.</p>
+<hr />
+<h2 id="s-14">14 Rủi ro và câu hỏi mở</h2>
+<p>Các gap còn lại được ghi thành rủi ro theo chỉ đạo "chạy tiếp, ghi rủi ro" của kiến trúc sư; HLD không tự lấp số liệu (CON-04). Các decision DD-11, DD-15..DD-21 được approve ở mức tiêu chí/TBD tại Gate 1; rủi ro tương ứng là R-16, R-20..R-27.</p>
+<p><strong>Bảng 42 – Rủi ro</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Rủi ro</th>
+<th>Ảnh hưởng</th>
+<th>Decision</th>
+<th>Nguồn</th>
+<th>Hướng xử lý</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R-01</td>
+<td>Độ sâu SID trên N540X (ví dụ output Max-H-Insert/H-Encap 3 SID, không ghi model)</td>
+<td>TI-LFA repair, SRv6-TE từ CSG</td>
+<td>DD-02, DD-07, DD-10</td>
+<td>S-10-E14/E15</td>
+<td>Cisco xác nhận (Q-29) + PoC-07</td>
+</tr>
+<tr>
+<td>R-02</td>
+<td>Redistribution Flex-Algo giữa 2 IS-IS instance giữ algorithm chỉ có trong S-01 (không có trong config guide)</td>
+<td>Low-latency/disjoint liên domain</td>
+<td>DD-05, DD-08, DD-09</td>
+<td>S-01-E07/E15/E16</td>
+<td>PoC-01 (điều kiện trước LLD – Gate 1 Q-30)</td>
+</tr>
+<tr>
+<td>R-03</td>
+<td>Thiết kế CST SRv6 kiểm chứng ở 7.8.1, dự án 24.2.21</td>
+<td>Toàn bộ giải pháp liên domain</td>
+<td>DD-05</td>
+<td>S-01-E01</td>
+<td>PoC-01, PoC-02 (Gate 1 Q-30)</td>
+</tr>
+<tr>
+<td>R-04</td>
+<td>Chương SR-PCE ASR 9000 ghi SR-PCE hỗ trợ MPLS data plane; chưa có tài liệu SR-PCE/Crosswork đúng phiên bản cho SRv6</td>
+<td>ODN, disjoint giữa head-end</td>
+<td>DD-10, DD-09</td>
+<td>S-06-E01</td>
+<td>Q-18, Q-31 + PoC-04, PoC-08</td>
+</tr>
+<tr>
+<td>R-05</td>
+<td>SRv6-TE ASR 9000 chỉ PCE-delegated; PCE override không hỗ trợ SRv6; NCS 540 không lập trình CP không active</td>
+<td>Phụ thuộc PCE, fallback</td>
+<td>DD-10</td>
+<td>S-04-E03/E05/E06, S-06-E07, S-11-E01</td>
+<td>2 PCE + fallback Flex-Algo; PoC-04 (mất PCE)</td>
+</tr>
+<tr>
+<td>R-06</td>
+<td>SRv6-TE/ODN trên N540X: không có chương cấu hình riêng, chỉ ví dụ + INT-01</td>
+<td>CSG làm head-end ODN</td>
+<td>DD-10</td>
+<td>S-11, INT-01</td>
+<td>PoC-04, PoC-09</td>
+</tr>
+<tr>
+<td>R-07</td>
+<td>uDT46/EVPN ELAN trên NCS 540 chỉ có INT-01</td>
+<td>Dịch vụ (lượt sau)</td>
+<td>DD-14</td>
+<td>S-10, INT-01</td>
+<td>Lượt dịch vụ</td>
+</tr>
+<tr>
+<td>R-08</td>
+<td>Không có TI-LFA xuyên ranh giới instance; dựa vào UPA</td>
+<td>Hội tụ khi lỗi domain khác</td>
+<td>DD-05, DD-07</td>
+<td>S-01-E14, S-05-E04</td>
+<td>Q-15; PoC-02</td>
+</tr>
+<tr>
+<td>R-09</td>
+<td>Link delay measurement trên N540X chưa có trích đoạn tier A</td>
+<td>Flex-Algo 128</td>
+<td>DD-08</td>
+<td>S-17-E02</td>
+<td>Cisco xác nhận (Q-28) + PoC-06</td>
+</tr>
+<tr>
+<td>R-10</td>
+<td>Không có Verified Scalability Guide N540X 24.2.x</td>
+<td>Định cỡ mở rộng</td>
+<td>DD-06</td>
+<td>S-20</td>
+<td>Q-17</td>
+</tr>
+<tr>
+<td>R-11</td>
+<td>Tính năng 24.3.1/24.4.1 không dùng được</td>
+<td>Giới hạn lựa chọn</td>
+<td>DD-01</td>
+<td>S-16-E02, S-18-E02</td>
+<td>Đã loại trong thiết kế</td>
+</tr>
+<tr>
+<td>R-12</td>
+<td>Redistribution 2 chiều tại 2 node border; link UPEB-1 - UPEB-2 thuộc cả 2 instance (Gate 1 Q-22) tăng khả năng quảng bá ngược</td>
+<td>Loop nếu policy/tag sai</td>
+<td>DD-05, DD-04</td>
+<td>S-01-E10, S-03-E11</td>
+<td>Review policy LLD; PoC-01, PoC-10</td>
+</tr>
+<tr>
+<td>R-13</td>
+<td>PMTUD SRv6 không hỗ trợ L2VPN trên NCS 540</td>
+<td>Drop gói L2 nếu MTU thiếu</td>
+<td>DD-12</td>
+<td>S-10-E23</td>
+<td>Q-19</td>
+</tr>
+<tr>
+<td>R-14</td>
+<td>Plane disjoint 129/130 trên ring mất backup TI-LFA trong plane – kiến trúc sư chấp nhận trade-off (Gate 1 Q-23)</td>
+<td>Bảo vệ dịch vụ disjoint</td>
+<td>DD-09, DD-07</td>
+<td>S-13-E04</td>
+<td>Chấp nhận; giảm thiểu bằng cặp dịch vụ trên 2 plane / SR-PCE tính lại; PoC-05</td>
+</tr>
+<tr>
+<td>R-15</td>
+<td>Thiếu NFR: hội tụ, MTU, QoS, OOB/AAA, IPv4/AS, PCE</td>
+<td>Nhiều giá trị TBD</td>
+<td>nhiều</td>
+<td>–</td>
+<td>Q-08..Q-19</td>
+</tr>
+<tr>
+<td>R-16</td>
+<td>Thiết kế dịch vụ/RR hoãn; chưa có pack sp-services-vpn</td>
+<td>FR-09..FR-11 chưa kiểm chứng đầy đủ</td>
+<td>DD-11, DD-14</td>
+<td>–</td>
+<td>Pack Update Proposal</td>
+</tr>
+<tr>
+<td>R-17</td>
+<td>Locator/loopback uPE biên trong CELL-SITE đi qua summary AGG-ACC (chốt Gate 1 Q-27): đường CSG -&gt; UPEB-x có thể vào qua uPE biên kia, phụ thuộc UPA khi uPE biên lỗi</td>
+<td>Tối ưu đường tới uPE biên từ CSG</td>
+<td>DD-05, DD-06</td>
+<td>S-01-E05, S-01-E08</td>
+<td>PoC-03</td>
+</tr>
+<tr>
+<td>R-18</td>
+<td>UPA của IOS XR có trước RFC 9929; mức tương thích chưa kiểm chứng</td>
+<td>Chỉ interop (mạng thuần Cisco)</td>
+<td>DD-05</td>
+<td>S-27</td>
+<td>Thấp, theo dõi</td>
+</tr>
+<tr>
+<td>R-19</td>
+<td>Một số điểm hỗ trợ chỉ dựa trên xác nhận internal (INT-01)</td>
+<td>Độ tin cậy bằng chứng</td>
+<td>DD-01, DD-02, DD-03, DD-10, DD-14</td>
+<td>INT-01</td>
+<td>Lưu bản export Feature Navigator; PoC-09</td>
+</tr>
+<tr>
+<td>R-20</td>
+<td>DD-17 chỉ ở mức tiêu chí/TBD: mô hình quản trị chưa chốt; quản trị CSG in-band (nếu chọn) mất khi ring cell-site cô lập</td>
+<td>Vận hành</td>
+<td>DD-17</td>
+<td>–</td>
+<td>Q-09</td>
+</tr>
+<tr>
+<td>R-21</td>
+<td>DD-11 chỉ ở mức nguyên tắc/TBD: vị trí RR, số AS chưa chốt; chưa có nguồn tier A/B cho BGP SRv6 services/RR</td>
+<td>Overlay dịch vụ (lượt sau)</td>
+<td>DD-11</td>
+<td>–</td>
+<td>Q-14, lượt dịch vụ</td>
+</tr>
+<tr>
+<td>R-22</td>
+<td>DD-15 chỉ ở mức tiêu chí/TBD: BFD chưa có nguồn tier A/B @24.2.21, danh sách link và timer chưa có</td>
+<td>Phát hiện lỗi chậm trên link qua truyền dẫn trung gian</td>
+<td>DD-15</td>
+<td>–</td>
+<td>Q-08, Q-15</td>
+</tr>
+<tr>
+<td>R-23</td>
+<td>DD-16 chỉ ở mức nguyên tắc/TBD: chưa có chính sách lọc SRv6 biên, CoPP/LPTS, xác thực IGP/BGP; SRv6 + IPv6 ACL trên N540X chỉ suy ra từ S-10-E05</td>
+<td>Bảo mật biên AGG - VN-2 và control plane</td>
+<td>DD-16</td>
+<td>S-10-E05</td>
+<td>Q-12</td>
+</tr>
+<tr>
+<td>R-24</td>
+<td>DD-18 chỉ ở mức tiêu chí/TBD: AAA chưa chốt giao thức/máy chủ</td>
+<td>Kiểm soát truy cập thiết bị</td>
+<td>DD-18</td>
+<td>–</td>
+<td>Q-09</td>
+</tr>
+<tr>
+<td>R-25</td>
+<td>DD-19 chỉ ở mức tiêu chí/TBD: nguồn NTP chưa chốt; PTP/SyncE ngoài phạm vi</td>
+<td>Tương quan log/telemetry; timing di động chưa thiết kế</td>
+<td>DD-19</td>
+<td>–</td>
+<td>Q-09; lượt/pack timing riêng</td>
+</tr>
+<tr>
+<td>R-26</td>
+<td>DD-20 chỉ ở mức tiêu chí/TBD: chưa có hệ thống giám sát và KPI SRv6 (delay Flex-Algo, SR policy, UPA)</td>
+<td>Phát hiện chậm lỗi redistribution/UPA</td>
+<td>DD-20</td>
+<td>–</td>
+<td>Q-10, Q-18</td>
+</tr>
+<tr>
+<td>R-27</td>
+<td>DD-21 chỉ ở mức tiêu chí/TBD: chưa chốt tự động hóa; cấu hình thủ công route-policy 2 uPE biên dễ sai</td>
+<td>Liên quan R-12</td>
+<td>DD-21</td>
+<td>–</td>
+<td>Q-11</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Bảng 43 – Câu hỏi mở</strong> (chi tiết tại <code>03-design/open_questions.yaml</code>)</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Nội dung tóm tắt</th>
+<th>Trạng thái</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q-22..Q-27, Q-30</td>
+<td>Câu hỏi thiết kế Gate 1</td>
+<td>Đã đóng tại Gate 1</td>
+</tr>
+<tr>
+<td>Q-28</td>
+<td>Link delay measurement trên N540X-16Z8Q2C-D</td>
+<td>Mở – xác minh Cisco + PoC-06</td>
+</tr>
+<tr>
+<td>Q-29</td>
+<td>Độ sâu SID trên N540X-16Z8Q2C-D</td>
+<td>Mở – xác minh Cisco + PoC-07</td>
+</tr>
+<tr>
+<td>Q-31</td>
+<td>Tài liệu SR-PCE/Crosswork cho SRv6 multi-domain; hành vi khi mất cả 2 PCE</td>
+<td>Mở – xác minh Cisco + PoC-04, PoC-08</td>
+</tr>
+<tr>
+<td>Q-32</td>
+<td>Bổ sung nguồn cho BFD, RR, bảo vệ biên, quản trị</td>
+<td>Mở – Gate 1 quyết định không research thêm ở lượt HLD</td>
+</tr>
+<tr>
+<td>Q-08</td>
+<td>Băng thông, tốc độ link, QoS</td>
+<td>Mở</td>
+</tr>
+<tr>
+<td>Q-09</td>
+<td>OOB, AAA, NTP</td>
+<td>Mở</td>
+</tr>
+<tr>
+<td>Q-10</td>
+<td>Giám sát, logging, telemetry</td>
+<td>Mở</td>
+</tr>
+<tr>
+<td>Q-11</td>
+<td>Tự động hóa</td>
+<td>Mở</td>
+</tr>
+<tr>
+<td>Q-12</td>
+<td>Yêu cầu bảo mật</td>
+<td>Mở</td>
+</tr>
+<tr>
+<td>Q-13</td>
+<td>Mốc thời gian, ngân sách</td>
+<td>Mở</td>
+</tr>
+<tr>
+<td>Q-14</td>
+<td>IPv4, số AS, khối ULA thật</td>
+<td>Mở</td>
+</tr>
+<tr>
+<td>Q-15</td>
+<td>Mục tiêu hội tụ, mức bảo vệ, SRLG</td>
+<td>Mở</td>
+</tr>
+<tr>
+<td>Q-17</td>
+<td>Định cỡ mở rộng</td>
+<td>Mở</td>
+</tr>
+<tr>
+<td>Q-18</td>
+<td>SR-PCE/Crosswork: sản phẩm, vị trí</td>
+<td>Mở</td>
+</tr>
+<tr>
+<td>Q-19</td>
+<td>MTU end-to-end</td>
+<td>Mở</td>
+</tr>
+<tr>
+<td>Q-20</td>
+<td>Số VRF/EVI, loại EVPN</td>
+<td>Mở</td>
+</tr>
+<tr>
+<td>Q-21</td>
+<td>Xác nhận A-05, A-09 (và A-10)</td>
+<td>Mở</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s-15">15 Phụ lục</h2>
+<h3 id="s-15-1">15.1 Decision Log</h3>
+<p><strong>Bảng 44 – Tóm tắt Decision Log</strong> (đầy đủ tại <code>03-design/decision_log.yaml</code>; tất cả <code>approved</code> tại Gate 1)</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Chủ đề</th>
+<th>Quyết định tóm tắt</th>
+<th>Category</th>
+<th>Section</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DD-01</td>
+<td>Data plane</td>
+<td>SRv6 uSID duy nhất, greenfield</td>
+<td>PROJECT</td>
+<td>6.1.1, 6.1.3</td>
+</tr>
+<tr>
+<td>DD-02</td>
+<td>Định dạng SID</td>
+<td>uSID F3216, locator /48; hw-module profile trên NCS 540</td>
+<td>REQD</td>
+<td>6.1.3</td>
+</tr>
+<tr>
+<td>DD-03</td>
+<td>IGP domain</td>
+<td>2 IS-IS instance, Level-2-only, uPE biên chạy cả hai</td>
+<td>RCMD</td>
+<td>6.1.2</td>
+</tr>
+<tr>
+<td>DD-04</td>
+<td>Topology</td>
+<td>2 ring AGG-ACC + link AGG-1 - AGG-2; ring CELL-SITE + link UPEB-1 - UPEB-2 (2 instance)</td>
+<td>PROJECT</td>
+<td>5.1, 6.1.1, 6.1.2</td>
+</tr>
+<tr>
+<td>DD-05</td>
+<td>Liên domain</td>
+<td>Summary /40 theo algorithm + loopback, redistribution có policy/tag, UPA; ODN qua SR-PCE</td>
+<td>RCMD</td>
+<td>6.1.5, 7.1, 9</td>
+</tr>
+<tr>
+<td>DD-06</td>
+<td>IP plan</td>
+<td>ULA ví dụ, phân cấp chức năng/algorithm/domain/node</td>
+<td>PROJECT</td>
+<td>6.1.4, 12</td>
+</tr>
+<tr>
+<td>DD-07</td>
+<td>Bảo vệ</td>
+<td>TI-LFA mọi interface, mọi algorithm; microloop avoidance</td>
+<td>RCMD</td>
+<td>6.1.6, 9</td>
+</tr>
+<tr>
+<td>DD-08</td>
+<td>Flex-Algo low-latency</td>
+<td>Flex-Algo 128 metric delay</td>
+<td>PROJECT</td>
+<td>6.1.7, 7.2</td>
+</tr>
+<tr>
+<td>DD-09</td>
+<td>Flex-Algo disjoint</td>
+<td>Dual-plane 129/130 + SR-PCE disjoint giữa head-end</td>
+<td>PROJECT</td>
+<td>6.1.7, 7.2</td>
+</tr>
+<tr>
+<td>DD-10</td>
+<td>SR-TE/ODN/PCE</td>
+<td>ODN PCE-delegated, 2 SR-PCE, BGP-LS mỗi instance</td>
+<td>REQD</td>
+<td>6.1.7, 7.3, 9</td>
+</tr>
+<tr>
+<td>DD-11</td>
+<td>RR</td>
+<td>&gt;= 2 RR, 2 failure domain (nguyên tắc/TBD)</td>
+<td>PROJECT</td>
+<td>6.1.8</td>
+</tr>
+<tr>
+<td>DD-12</td>
+<td>MTU</td>
+<td>Một MTU thống nhất; giá trị TBD</td>
+<td>PROJECT</td>
+<td>6.1.9</td>
+</tr>
+<tr>
+<td>DD-13</td>
+<td>Ngoài phạm vi</td>
+<td>Chỉ ghi handoff AGG - VN-2</td>
+<td>PROJECT</td>
+<td>6.1.10, 7.4</td>
+</tr>
+<tr>
+<td>DD-14</td>
+<td>Dịch vụ</td>
+<td>Nguyên tắc behavior uSID theo dịch vụ</td>
+<td>PROJECT</td>
+<td>6.1.8</td>
+</tr>
+<tr>
+<td>DD-15</td>
+<td>BFD</td>
+<td>Tiêu chí/TBD</td>
+<td>PROJECT</td>
+<td>6.1.6, 9</td>
+</tr>
+<tr>
+<td>DD-16</td>
+<td>Bảo mật biên</td>
+<td>Nguyên tắc lọc biên, bảo vệ CP/MP (TBD)</td>
+<td>PROJECT</td>
+<td>8</td>
+</tr>
+<tr>
+<td>DD-17</td>
+<td>Mạng quản trị</td>
+<td>Tiêu chí/TBD</td>
+<td>PROJECT</td>
+<td>11.1</td>
+</tr>
+<tr>
+<td>DD-18</td>
+<td>AAA</td>
+<td>Tiêu chí/TBD</td>
+<td>PROJECT</td>
+<td>11.2</td>
+</tr>
+<tr>
+<td>DD-19</td>
+<td>Đồng bộ thời gian</td>
+<td>NTP &gt;= 2 nguồn; PTP/SyncE ngoài phạm vi</td>
+<td>PROJECT</td>
+<td>11.3</td>
+</tr>
+<tr>
+<td>DD-20</td>
+<td>Giám sát</td>
+<td>Tiêu chí/TBD</td>
+<td>PROJECT</td>
+<td>11.4</td>
+</tr>
+<tr>
+<td>DD-21</td>
+<td>Tự động hóa</td>
+<td>Tiêu chí/TBD</td>
+<td>PROJECT</td>
+<td>11.5</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s-15-2">15.2 Ma trận traceability</h3>
+<p><strong>Bảng 45 – Yêu cầu -&gt; section -&gt; decision</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Yêu cầu</th>
+<th>Ưu tiên</th>
+<th>Section</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-01</td>
+<td>Must</td>
+<td>2, 5, 6.1</td>
+<td>DD-01, DD-02, DD-03, DD-05</td>
+</tr>
+<tr>
+<td>FR-02</td>
+<td>Must</td>
+<td>5.1, 5.2, 6.1.1, 6.1.2</td>
+<td>DD-03, DD-04</td>
+</tr>
+<tr>
+<td>FR-03</td>
+<td>Must</td>
+<td>6.1.2</td>
+<td>DD-03</td>
+</tr>
+<tr>
+<td>FR-04</td>
+<td>Must</td>
+<td>5.2, 6.1.5, 7.1, 13.2</td>
+<td>DD-05, DD-03, DD-06, DD-08, DD-10</td>
+</tr>
+<tr>
+<td>FR-05</td>
+<td>Must</td>
+<td>6.1.4</td>
+<td>DD-06, DD-02</td>
+</tr>
+<tr>
+<td>FR-06</td>
+<td>Should</td>
+<td>5.2, 6.1.10, 7.4</td>
+<td>DD-13</td>
+</tr>
+<tr>
+<td>FR-07</td>
+<td>Must</td>
+<td>5.1, 6.1.1, 6.1.3</td>
+<td>DD-01, DD-04, DD-05</td>
+</tr>
+<tr>
+<td>FR-08</td>
+<td>Must</td>
+<td>6.1.3, 6.1.4</td>
+<td>DD-01, DD-02, DD-06, DD-12</td>
+</tr>
+<tr>
+<td>FR-09</td>
+<td>Must</td>
+<td>6.1.8, 7</td>
+<td>DD-14, DD-11</td>
+</tr>
+<tr>
+<td>FR-10</td>
+<td>Must</td>
+<td>6.1.8, 6.1.9, 7</td>
+<td>DD-14, DD-11, DD-12</td>
+</tr>
+<tr>
+<td>FR-11</td>
+<td>Must</td>
+<td>6.1.8, 7</td>
+<td>DD-14, DD-11</td>
+</tr>
+<tr>
+<td>FR-12</td>
+<td>Must</td>
+<td>6.1.6, 9, 13.2</td>
+<td>DD-07, DD-15, DD-05, DD-04</td>
+</tr>
+<tr>
+<td>FR-13</td>
+<td>Must</td>
+<td>6.1.7, 7.2, 13.2</td>
+<td>DD-08, DD-09, DD-06</td>
+</tr>
+<tr>
+<td>FR-14</td>
+<td>Must</td>
+<td>6.1.7, 7.3, 13.2</td>
+<td>DD-10, DD-14</td>
+</tr>
+<tr>
+<td>FR-15</td>
+<td>Must</td>
+<td>6.1.2, 6.1.5</td>
+<td>DD-03, DD-05, DD-10</td>
+</tr>
+<tr>
+<td>FR-16</td>
+<td>Must</td>
+<td>5.1, 6.1.1, 12</td>
+<td>DD-04, DD-03, DD-06, DD-07</td>
+</tr>
+<tr>
+<td>CON-01</td>
+<td>Must</td>
+<td>6.1.1</td>
+<td>DD-01</td>
+</tr>
+<tr>
+<td>CON-02</td>
+<td>Must</td>
+<td>6.1.1</td>
+<td>DD-01</td>
+</tr>
+<tr>
+<td>CON-03</td>
+<td>Must</td>
+<td>6.1.5, 15</td>
+<td>DD-05</td>
+</tr>
+<tr>
+<td>CON-04</td>
+<td>Must</td>
+<td>3, 14</td>
+<td>DD-07, DD-10, DD-12</td>
+</tr>
+<tr>
+<td>CON-05</td>
+<td>Must</td>
+<td>1, 15</td>
+<td>– (ràng buộc loại tài liệu, đáp ứng bằng việc giữ nội dung ở mức HLD)</td>
+</tr>
+<tr>
+<td>CON-06</td>
+<td>Must</td>
+<td>6.1.1, 12</td>
+<td>DD-01, DD-02</td>
+</tr>
+<tr>
+<td>CON-07</td>
+<td>Must</td>
+<td>6.1.1, 12</td>
+<td>DD-01, DD-02</td>
+</tr>
+<tr>
+<td>CON-08</td>
+<td>Must</td>
+<td>6.1.1, 6.1.3</td>
+<td>DD-01, DD-02</td>
+</tr>
+<tr>
+<td>CON-09</td>
+<td>Must</td>
+<td>6.1.10, 7.4, 8</td>
+<td>DD-13, DD-16</td>
+</tr>
+<tr>
+<td>CON-10</td>
+<td>Must</td>
+<td>3, 11.3</td>
+<td>DD-19</td>
+</tr>
+<tr>
+<td>CON-11</td>
+<td>Must</td>
+<td>3, 6.1.10, 8</td>
+<td>DD-13, DD-16</td>
+</tr>
+<tr>
+<td>CON-12</td>
+<td>Must</td>
+<td>6.1.4</td>
+<td>DD-06</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s-15-3">15.3 Tài liệu tham chiếu</h3>
+<p><strong>Bảng 46 – Nguồn tham chiếu</strong> (chi tiết và trích đoạn tại <code>02-research/source_registry.yaml</code>)</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Tài liệu</th>
+<th>Phiên bản</th>
+<th>Tier</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S-01</td>
+<td>Cisco Converged SDN Transport SRv6 Transport High Level Design (CST SRv6 1.0) – xrdocs.io</td>
+<td>IOS-XR 7.8.1</td>
+<td>A (kiến trúc sư duyệt; registry ghi C)</td>
+</tr>
+<tr>
+<td>S-02</td>
+<td>Converged SDN Transport Implementation Guide 5.0 – xrdocs.io</td>
+<td>IOS-XR 7.5.2</td>
+<td>A (kiến trúc sư duyệt; registry ghi C)</td>
+</tr>
+<tr>
+<td>S-03</td>
+<td>SR Configuration Guide ASR 9000 – Configure SRv6 with Micro-SIDs</td>
+<td>24.1.x-24.4.x</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-04</td>
+<td>SR Configuration Guide ASR 9000 – Configure SRv6 Traffic Engineering</td>
+<td>24.1.x-24.4.x</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-05</td>
+<td>SR Configuration Guide ASR 9000 – Configure SR for IS-IS</td>
+<td>24.1.x-24.4.x</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-06</td>
+<td>SR Configuration Guide ASR 9000 – Configure SR-PCE</td>
+<td>24.1.x-24.4.x</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-07</td>
+<td>SR Configuration Guide ASR 9000 – Enabling SR Flexible Algorithm</td>
+<td>24.1.x-24.4.x</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-08</td>
+<td>SR Configuration Guide ASR 9000 – Configure TI-LFA</td>
+<td>24.1.x-24.4.x</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-09</td>
+<td>Routing Configuration Guide ASR 9000 – Implementing IS-IS</td>
+<td>24.1.x-24.4.x</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-10</td>
+<td>SR Configuration Guide NCS 540 – Configure SRv6</td>
+<td>24.1.x-24.4.x</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-11</td>
+<td>SR Configuration Guide NCS 540 – Configure SR-TE Policies</td>
+<td>24.1.x-24.4.x</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-12</td>
+<td>SR Configuration Guide NCS 540 – Configure SR for IS-IS</td>
+<td>24.1.x-24.4.x</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-13</td>
+<td>SR Configuration Guide NCS 540 – Enabling SR Flexible Algorithm</td>
+<td>24.1.x-24.4.x</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-14</td>
+<td>SR Configuration Guide NCS 540 – Configure TI-LFA</td>
+<td>24.1.x-24.4.x</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-15</td>
+<td>Routing Configuration Guide NCS 540 – Implementing IS-IS</td>
+<td>24.1.x-24.4.x</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-16</td>
+<td>Release Notes NCS 540, IOS XR 24.2.21</td>
+<td>24.2.21</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-17</td>
+<td>Release Notes NCS 540, IOS XR 24.2.1</td>
+<td>24.2.1</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-18</td>
+<td>Release Notes ASR 9000, IOS XR 24.2.21</td>
+<td>24.2.21</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-19</td>
+<td>Cisco TechNote 220485 – SRv6 Design and Migration Best Practices</td>
+<td>Rev 1.0</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-20</td>
+<td>Cisco NCS 540 Medium Density Routers Data Sheet</td>
+<td>2024-02-06</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-21</td>
+<td>Cisco ASR 9000 5th Gen High-Density Multi-Rate Line Cards Data Sheet</td>
+<td>Data sheet</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-22</td>
+<td>Cisco Feature Navigator</td>
+<td>– (không trích tự động)</td>
+<td>A</td>
+</tr>
+<tr>
+<td>S-23</td>
+<td>RFC 8986 – SRv6 Network Programming</td>
+<td>RFC</td>
+<td>B</td>
+</tr>
+<tr>
+<td>S-24</td>
+<td>RFC 9352 – IS-IS Extensions for SRv6</td>
+<td>RFC</td>
+<td>B</td>
+</tr>
+<tr>
+<td>S-25</td>
+<td>RFC 9800 – Compressed SRv6 Segment List Encoding</td>
+<td>RFC</td>
+<td>B</td>
+</tr>
+<tr>
+<td>S-26</td>
+<td>RFC 9855 – TI-LFA using Segment Routing</td>
+<td>RFC</td>
+<td>B</td>
+</tr>
+<tr>
+<td>S-27</td>
+<td>RFC 9929 – IGP Unreachable Prefix Announcement</td>
+<td>RFC</td>
+<td>B</td>
+</tr>
+<tr>
+<td>INT-01</td>
+<td>Xác nhận hỗ trợ tính năng của kiến trúc sư (Feature Navigator), <code>00-input/internal/feature-support-confirmation.md</code></td>
+<td>24.2.21</td>
+<td>internal</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s-15-4">15.4 Thuật ngữ</h3>
+<p><strong>Bảng 47 – Thuật ngữ và viết tắt</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Thuật ngữ</th>
+<th>Giải thích</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AD</td>
+<td>Administrative Distance – độ ưu tiên route giữa các nguồn định tuyến</td>
+</tr>
+<tr>
+<td>AGG</td>
+<td>Aggregation router – node tập trung của domain Aggregation &amp; Access</td>
+</tr>
+<tr>
+<td>AS (steering)</td>
+<td>Automated Steering – tự động đưa lưu lượng dịch vụ vào SR policy/Flex-Algo theo color</td>
+</tr>
+<tr>
+<td>BGP-LS</td>
+<td>BGP Link-State – phân phối topology IGP tới SR-PCE</td>
+</tr>
+<tr>
+<td>BFD</td>
+<td>Bidirectional Forwarding Detection – phát hiện lỗi đường nhanh</td>
+</tr>
+<tr>
+<td>CSG</td>
+<td>Cell-Site Gateway – router tại trạm (N540X-16Z8Q2C-D)</td>
+</tr>
+<tr>
+<td>CST</td>
+<td>Cisco Converged SDN Transport – thiết kế tham chiếu của Cisco</td>
+</tr>
+<tr>
+<td>ELAN / VPWS</td>
+<td>Dịch vụ EVPN đa điểm / điểm-điểm</td>
+</tr>
+<tr>
+<td>F3216</td>
+<td>Định dạng uSID: block 32 bit, uSID 16 bit</td>
+</tr>
+<tr>
+<td>FAD</td>
+<td>Flexible Algorithm Definition – định nghĩa metric/ràng buộc của Flex-Algo</td>
+</tr>
+<tr>
+<td>Flex-Algo</td>
+<td>Flexible Algorithm – tính đường IGP theo metric/ràng buộc riêng</td>
+</tr>
+<tr>
+<td>H-Insert / H-Encaps</td>
+<td>Chèn SRH vào gói / đóng gói IPv6 mới kèm SRH tại head-end</td>
+</tr>
+<tr>
+<td>LPTS / CoPP</td>
+<td>Cơ chế bảo vệ control plane trên IOS XR / Control Plane Policing</td>
+</tr>
+<tr>
+<td>Locator</td>
+<td>Prefix IPv6 định danh node trong SRv6</td>
+</tr>
+<tr>
+<td>MSD</td>
+<td>Maximum SID Depth – số SID tối đa node xử lý được</td>
+</tr>
+<tr>
+<td>NET</td>
+<td>Network Entity Title – định danh IS-IS của node</td>
+</tr>
+<tr>
+<td>ODN</td>
+<td>On-Demand Next-hop – tạo SR policy theo color của route BGP</td>
+</tr>
+<tr>
+<td>OOB</td>
+<td>Out-of-band – mạng quản trị tách khỏi data plane</td>
+</tr>
+<tr>
+<td>PCEP</td>
+<td>Path Computation Element Protocol</td>
+</tr>
+<tr>
+<td>PLR</td>
+<td>Point of Local Repair – node thực hiện chuyển mạch bảo vệ</td>
+</tr>
+<tr>
+<td>PoC</td>
+<td>Proof of Concept – thử nghiệm lab trước LLD</td>
+</tr>
+<tr>
+<td>RR</td>
+<td>Route Reflector</td>
+</tr>
+<tr>
+<td>SR-PCE</td>
+<td>Segment Routing Path Computation Element</td>
+</tr>
+<tr>
+<td>SRH</td>
+<td>Segment Routing Header</td>
+</tr>
+<tr>
+<td>SRLG</td>
+<td>Shared Risk Link Group – nhóm link chung rủi ro (cùng cáp/duct)</td>
+</tr>
+<tr>
+<td>TI-LFA</td>
+<td>Topology Independent Loop-Free Alternate</td>
+</tr>
+<tr>
+<td>UCF</td>
+<td>uSID Carrier Format</td>
+</tr>
+<tr>
+<td>ULA</td>
+<td>Unique Local Address – dải IPv6 riêng (fc00::/7)</td>
+</tr>
+<tr>
+<td>UPA</td>
+<td>Unreachable Prefix Announcement – báo prefix con trong summary không đến được</td>
+</tr>
+<tr>
+<td>uPE / UPEB</td>
+<td>PE access / uPE biên (node border 2 instance)</td>
+</tr>
+<tr>
+<td>uSID</td>
+<td>Micro-SID – SID nén 16 bit của SRv6 (tương ứng NEXT-CSID của RFC 9800)</td>
+</tr>
+<tr>
+<td>uN, uA, uB6</td>
+<td>Behavior uSID: node, adjacency, binding SID</td>
+</tr>
+<tr>
+<td>uDT4/uDT6/uDT46, uDX2, uDT2U/uDT2M</td>
+<td>Behavior uSID dịch vụ L3VPN, VPWS, ELAN</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="s-">Đề xuất bổ sung (cho Agent 2)</h2>
+<p>Các mục dưới đây là điểm Agent 3 phát hiện khi viết, không tự quyết định. Đề nghị Agent 2 xem xét và cập nhật Decision Log, outline hoặc open_questions nếu phù hợp.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Vấn đề</th>
+<th>Vị trí</th>
+<th>Đề xuất</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P-01</td>
+<td>Tên behavior uN, uA được outline yêu cầu trích từ S-03-E15, nhưng registry chỉ có câu dẫn của section này, chưa có trích đoạn nguyên văn tên behavior</td>
+<td>6.1.3, Bảng 15</td>
+<td>Agent 1 bổ sung trích đoạn S-03 (và S-10) nêu đúng tên uN, uA cho 2 platform</td>
+</tr>
+<tr>
+<td>P-02</td>
+<td>Ca split ring cell-site (lỗi kép, ví dụ link CSG-1 - CSG-2 và link UPEB-1 - UPEB-2): cả 2 uPE biên vẫn quảng bá summary CELL-SITE nhưng chỉ một bên đến được từng CSG. Hành vi UPA khi một ABR mất prefix còn ABR kia vẫn đến được chưa có tài liệu tier A. Registry có S-12-E06 "IS-IS Partition Detection and Leakage of Specific Route Advertisements" (7.10.1) có thể liên quan</td>
+<td>6.1.5 Bảng 22, 9</td>
+<td>Agent 2 đánh giá có cần decision/PoC bổ sung (vd thêm test vào PoC-02 hoặc PoC-10) và xem xét S-12-E06; hiện HLD chỉ ghi nhận</td>
+</tr>
+<tr>
+<td>P-03</td>
+<td>Microloop avoidance SRv6 chỉ dẫn được S-19-E08 (TechNote chung, không gắn release, không nêu NCS 540); INT-01 không liệt kê microloop avoidance</td>
+<td>6.1.6</td>
+<td>Agent 1 bổ sung nguồn tier A cho microloop avoidance SRv6 trên ASR 9000 và NCS 540 @24.x; hoặc thêm vào PoC-05 (đã có trong nội dung test)</td>
+</tr>
+<tr>
+<td>P-04</td>
+<td>DD-03 yêu cầu AD khác nhau giữa 2 instance trên uPE biên nhưng chưa nêu nguyên tắc instance nào được ưu tiên</td>
+<td>6.1.2, 6.1.5</td>
+<td>Agent 2 nêu nguyên tắc ưu tiên ở mức HLD hoặc ghi rõ để LLD</td>
+</tr>
+<tr>
+<td>P-05</td>
+<td>Style guide yêu cầu ghi quy ước tên tạm vào assumptions; Brief chưa có assumption về tên node <code>&lt;role&gt;-&lt;số&gt;</code> và tên instance AGG-ACC/CELL-SITE</td>
+<td>3</td>
+<td>Agent 0/2 bổ sung assumption (vd A-11)</td>
+</tr>
+<tr>
+<td>P-06</td>
+<td>Section 2 cần "hình tổng quan rút gọn từ SR-D-01" nhưng danh mục sơ đồ của outline không có ID cho hình này; Agent 3 đặt ID HLD-D-00</td>
+<td>1 Bảng 3, 2</td>
+<td>Agent 2 bổ sung HLD-D-00 vào danh mục sơ đồ của outline</td>
+</tr>
+<tr>
+<td>P-07</td>
+<td>DD-06 chỉ cho ví dụ /40 của Algo 0 (2 domain) và Algo 128 AGG-ACC; các /40 còn lại trong Bảng 18 suy theo quy tắc. Khối loopback và link không có ví dụ /40 nên HLD không ghi</td>
+<td>6.1.4 Bảng 18</td>
+<td>Agent 2 xác nhận các giá trị suy ra, hoặc bổ sung ví dụ /40 cho loopback/link vào DD-06 nếu muốn hiển thị</td>
+</tr>
+<tr>
+<td>P-08</td>
+<td>Đường đi của Algo 129/130 qua ranh giới: DD-09 yêu cầu mỗi plane liên thông qua uPE biên khác nhau, nhưng summary theo algorithm được cả 2 uPE biên quảng bá (DD-05)</td>
+<td>6.1.7, 7.2</td>
+<td>Agent 2 làm rõ quan hệ giữa tô màu link và summary 129/130 tại 2 uPE biên (ở mức nguyên tắc), kiểm chứng PoC-01</td>
+</tr>
+<tr>
+<td>P-09</td>
+<td>MGMT-D-01 và MGMT-D-02 được vẽ ở dạng khung theo hướng tạm của DD-17..DD-20 vì pack yêu cầu bộ sơ đồ bắt buộc; điểm nối management VRF in-band tới hệ thống quản trị chưa có decision</td>
+<td>11.1, 11.4</td>
+<td>Vẽ lại khi có Q-09, Q-10; Agent 2 đưa "điểm thoát của management VRF" vào tiêu chí DD-17</td>
+</tr>
+<tr>
+<td>P-10</td>
+<td>State ghi kiến trúc sư cần xác nhận cách hiểu Q-27 (DD-05 mục e, R-17) ở Gate 2</td>
+<td>6.1.5</td>
+<td>Người điều phối nêu điểm này khi trình Gate 2</td>
+</tr>
+</tbody>
+</table></div>
+</article></main>
+<footer>Sơ đồ được vẽ từ mã Mermaid trong 04-document/diagrams/. Nếu một sơ đồ không hiển thị, mã nguồn của nó được giữ nguyên tại chỗ.</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  try {
+    mermaid.initialize({startOnLoad:false, theme:"default", securityLevel:"strict", flowchart:{htmlLabels:true, useMaxWidth:true}});
+    mermaid.run({querySelector:".mermaid", suppressErrors:true});
+  } catch (e) { console.error(e); }
+}
+</script>
+</body>
+</html>

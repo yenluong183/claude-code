@@ -1,0 +1,35 @@
+# Whitelist chung – Agent 1, Agent 4
+# Tier C luôn phải đối chiếu tier A, không làm căn cứ duy nhất.
+# Tài liệu nội bộ (template, tiêu chuẩn đặt tên, HLD cũ) nạp riêng, gắn tier: internal.
+tiers:
+  A:
+    - group: "Vendor mạng"
+      sources:
+        - {vendor: Cisco, types: [CVD, design-guide, config-guide, release-notes, Feature Navigator, Verified Scalability], domains: [cisco.com]}
+        - {vendor: Cisco, types: ["IOS XR design/implementation guide (vd Converged SDN Transport)"], domains: [xrdocs.io], note: "Kiến trúc sư duyệt tier A ngày 2026-12-19 (dự án vnpt-srv6)"}
+        - {vendor: Juniper, types: [JVD, TechLibrary], domains: [juniper.net]}
+        - {vendor: Nokia, types: [Documentation Center], domains: [nokia.com]}
+        - {vendor: Arista, types: [design-guide, TOI], domains: [arista.com]}
+        - {vendor: Huawei, types: [Support documentation], domains: [huawei.com]}
+    - group: "Vendor phần mềm/bảo mật"
+      sources:
+        - {vendor: Broadcom/VMware, types: [TechDocs, KB], domains: [techdocs.broadcom.com, broadcom.com, vmware.com]}
+        - {vendor: Palo Alto Networks, types: [TechDocs], domains: [paloaltonetworks.com]}
+        - {vendor: Fortinet, types: [Document Library], domains: [fortinet.com]}
+    - group: "Ma trận tương thích"
+      sources:
+        - {vendor: "*", types: [interoperability-matrix, compatibility-guide, configuration-maximums]}
+  B:
+    - group: "Tiêu chuẩn"
+      sources:
+        - {org: IETF, types: [RFC, "draft WG-adopted"], domains: [ietf.org, rfc-editor.org, datatracker.ietf.org]}
+        - {org: IEEE, types: ["802.1", "802.3"], domains: [ieee.org]}
+        - {org: MEF, domains: [mef.net]}
+        - {org: 3GPP, domains: [3gpp.org]}
+        - {org: ITU-T, domains: [itu.int]}
+        - {org: Broadband Forum, domains: [broadband-forum.org]}
+        - {org: O-RAN Alliance, domains: [o-ran.org]}
+  C:
+    - group: "Tham khảo phụ"
+      sources:
+        - {types: ["blog kỹ sư của vendor", "Cisco Live", "VMware Explore", "NANOG"]}

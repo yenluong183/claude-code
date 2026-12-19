@@ -1,0 +1,96 @@
+decisions:
+  - id: SR-DC-01
+    topic: "Data plane transport"
+    options: [LDP/MPLS, SR-MPLS, SRv6 full SID, SRv6 uSID]
+    criteria: ["hỗ trợ của platform/ASIC và phiên bản", "kế hoạch IPv6", "yêu cầu TE/slicing", "interworking với mạng hiện có", "kỹ năng vận hành"]
+    related_requirements: [scale, integration, vendor]
+    default_hint: "Đã có quyết định của khách hàng thì ghi category theo nguồn và kiểm tra hỗ trợ platform."
+    sources: ["sources.yaml#cisco-xr-srv6-config-guide", "sources.yaml#rfc8986"]
+
+  - id: SR-DC-02
+    topic: "Định dạng SRv6 SID / uSID carrier"
+    options: ["full 128-bit SID", "uSID F3216 (block 32 bit, uSID 16 bit)", "định dạng khác vendor hỗ trợ"]
+    criteria: ["hỗ trợ của platform", "số SID tối đa push không recirculation", "khuyến nghị vendor"]
+    related_requirements: [vendor, scale]
+    default_hint: ""
+    sources: ["sources.yaml#cisco-xr-srv6-config-guide", "sources.yaml#draft-srv6-compression"]
+
+  - id: SR-DC-03
+    topic: "Cấu trúc IGP domain"
+    options: ["một domain phẳng (IS-IS L2 only)", "IS-IS L1/L2 trong một instance", "nhiều IS-IS instance/process tách domain (core/agg và access)"]
+    criteria: ["số node và số ring", "kích thước LSDB và thời gian SPF", "cô lập lỗi", "khuyến nghị thiết kế của vendor"]
+    related_requirements: [scale, availability]
+    default_hint: ""
+    sources: ["sources.yaml#cisco-converged-sdn-transport", "sources.yaml#cisco-xr-sr-config-guide"]
+
+  - id: SR-DC-04
+    topic: "Topology vật lý access/aggregation"
+    options: ["ring", "hub-and-spoke dual-homed", "mesh một phần"]
+    criteria: ["cáp quang hiện có", "số node tối đa mỗi ring", "mục tiêu hội tụ"]
+    related_requirements: [availability, scale]
+    default_hint: ""
+    sources: []
+
+  - id: SR-DC-05
+    topic: "Kết nối end-to-end giữa các IGP domain"
+    options: ["redistribute/leak summary locator (SRv6) hoặc prefix (SR-MPLS) giữa domain", "BGP-LU (SR-MPLS)", "SR-TE end-to-end qua SR-PCE/ODN", "kết hợp summary + ODN cho dịch vụ cần SLA"]
+    criteria: ["data plane đã chọn", "khả năng summarization của locator", "yêu cầu TE end-to-end", "hội tụ khi lỗi ở domain khác", "khuyến nghị của vendor"]
+    related_requirements: [integration, scale, availability]
+    default_hint: "Phải dẫn chiếu design guide/config guide chính thức của vendor cho phương án chọn."
+    sources: ["sources.yaml#cisco-converged-sdn-transport", "sources.yaml#cisco-xr-srv6-config-guide"]
+
+  - id: SR-DC-06
+    topic: "Quy hoạch địa chỉ và SRv6 locator"
+    options: ["GUA của nhà mạng", "ULA", "kết hợp"]
+    criteria: ["khối địa chỉ được cấp", "khả năng summarization theo domain/vùng", "Flex-Algo cần locator riêng", "chỗ trống cho tăng trưởng"]
+    related_requirements: [scale, integration]
+    default_hint: "Locator phân cấp theo domain → vùng → node để summarize tại border; mỗi Flex-Algo một locator."
+    sources: ["sources.yaml#cisco-xr-srv6-config-guide"]
+
+  - id: SR-DC-07
+    topic: "Cơ chế bảo vệ và hội tụ"
+    options: ["TI-LFA link protection", "TI-LFA node protection", "TI-LFA SRLG", "microloop avoidance", "BFD"]
+    criteria: ["mục tiêu hội tụ", "topology (ring cần TI-LFA để có backup)", "hỗ trợ platform"]
+    related_requirements: [availability]
+    default_hint: ""
+    sources: ["sources.yaml#cisco-xr-sr-config-guide", "sources.yaml#draft-rtgwg-ti-lfa"]
+
+  - id: SR-DC-08
+    topic: "Flexible Algorithm"
+    options: ["không dùng", "Flex-Algo low-latency (metric delay)", "Flex-Algo theo affinity/disjoint", "nhiều Flex-Algo"]
+    criteria: ["yêu cầu SLA theo dịch vụ", "đo delay (link delay measurement)", "số locator cần thêm"]
+    related_requirements: [performance, availability]
+    default_hint: ""
+    sources: ["sources.yaml#rfc9350", "sources.yaml#cisco-xr-sr-config-guide"]
+
+  - id: SR-DC-09
+    topic: "SR-TE, ODN và PCE"
+    options: ["không dùng SR-TE", "ODN với headend tự tính đường", "ODN với SR-PCE (bắt buộc khi đường đi qua nhiều domain)", "controller Crosswork"]
+    criteria: ["yêu cầu đường end-to-end inter-domain", "yêu cầu disjoint giữa headend khác nhau", "vận hành controller"]
+    related_requirements: [performance, integration, operations]
+    default_hint: ""
+    sources: ["sources.yaml#rfc9256", "sources.yaml#cisco-xr-sr-config-guide"]
+
+  - id: SR-DC-10
+    topic: "Route Reflector cho overlay"
+    options: ["RR riêng (out-of-path)", "RR trên AGG/core (in-path)", "RR phân cấp"]
+    criteria: ["số PE", "cô lập lỗi", "dự phòng"]
+    related_requirements: [scale, availability]
+    default_hint: ""
+    sources: ["sources.yaml#rfc9252"]
+
+  - id: SR-DC-11
+    topic: "MTU transport"
+    options: ["chuẩn MTU lớn (vd 9000+) trên mọi link transport", "MTU theo từng vùng"]
+    criteria: ["overhead SRv6 (IPv6 header + SRH)", "MTU hỗ trợ của interface", "MTU dịch vụ khách hàng"]
+    related_requirements: [performance]
+    default_hint: ""
+    sources: ["sources.yaml#rfc8754"]
+
+  - id: SR-DC-12
+    topic: "Giao tiếp với mạng ngoài phạm vi (MPLS/non-SR)"
+    options: ["ngoài phạm vi, chỉ ghi điểm handoff", "Inter-AS Option A", "gateway SRv6 ↔ MPLS", "định tuyến IP"]
+    criteria: ["dịch vụ cần đi qua", "hỗ trợ interworking trên platform"]
+    related_requirements: [integration, migration]
+    default_hint: ""
+    sources: ["sources.yaml#cisco-xr-srv6-config-guide"]

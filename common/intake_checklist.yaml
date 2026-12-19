@@ -1,0 +1,46 @@
+# Checklist chung (mọi domain) – Agent 0
+checklist:
+  - group: objectives_scope
+    name: "Mục tiêu và phạm vi"
+    need: ["Mục tiêu kinh doanh", "Phạm vi trong/ngoài", "Loại tài liệu cần làm"]
+    blocks_decision: true
+  - group: current_state
+    name: "Hiện trạng"
+    need: ["Greenfield/brownfield", "Hạ tầng phải tái dùng hoặc tích hợp"]
+    blocks_decision: true
+  - group: scale
+    name: "Quy mô và tăng trưởng"
+    need: ["Số site, node, port, thuê bao, tenant hiện tại", "Dự báo 3-5 năm"]
+    blocks_decision: true
+  - group: performance
+    name: "Lưu lượng và hiệu năng"
+    need: ["Băng thông", "Mô hình lưu lượng", "Độ trễ", "Oversubscription"]
+    blocks_decision: true
+  - group: availability
+    name: "Sẵn sàng"
+    need: ["SLA", "Failure domain", "Thời gian hội tụ", "RPO/RTO"]
+    blocks_decision: true
+  - group: security
+    name: "Bảo mật và tuân thủ"
+    need: ["Phân vùng", "Kiểm soát truy cập", "Quy định phải tuân theo"]
+    blocks_decision: false
+  - group: vendor
+    name: "Vendor và phiên bản"
+    need: ["Vendor", "Dòng thiết bị", "Phiên bản phần mềm được chỉ định hoặc cấm"]
+    blocks_decision: true
+  - group: integration
+    name: "Giao tiếp và tích hợp"
+    need: ["Kết nối với mạng khác", "OSS/BSS", "Hệ thống quản lý"]
+    blocks_decision: false
+  - group: operations
+    name: "Vận hành"
+    need: ["Giám sát", "Tự động hóa", "Kỹ năng đội vận hành"]
+    blocks_decision: false
+  - group: migration
+    name: "Chuyển đổi"
+    need: ["Cách cắt chuyển từ hiện trạng", "Thời gian gián đoạn cho phép"]
+    blocks_decision: false
+  - group: budget_timeline
+    name: "Ngân sách và tiến độ"
+    need: ["Mốc thời gian", "Giới hạn chi phí"]
+    blocks_decision: false

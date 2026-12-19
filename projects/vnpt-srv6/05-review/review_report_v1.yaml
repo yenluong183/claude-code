@@ -1,0 +1,411 @@
+# Review Report – vnpt-srv6 – HLD v0.1 – vòng 1
+# Agent 4 (Principal Network Architect – review độc lập), 2026-12-19.
+# Tài liệu: 04-document/HLD_v0.1.md + 10 sơ đồ trong 04-document/diagrams/.
+# Đối chiếu: design_brief.yaml, requirement_register.yaml, decision_log.yaml (DD-01..DD-21, tất cả approved),
+#   source_registry.yaml, 00-input/internal/feature-support-confirmation.md (INT-01), state.yaml.
+# Checklist: common/review_checklist.yaml (GEN-01..10), packs/sp-core-sr/review_checks.yaml (SR-RC-01..10),
+#   packs/common-mgmt-ops/review_checks.yaml (MGMT-RC-01..05). Lọc applies_to = HLD.
+# Phạm vi kiến trúc sư (không coi là lỗi): HLD chỉ transport SRv6; dịch vụ chỉ nguyên tắc (Gate 0 Q-16); timing
+#   ngoài phạm vi; VN-2 chỉ handoff; giá trị hội tụ/MTU/QoS/IPv4/AS/PCE/RR để TBD (Gate 0 MEDIUM, Gate 1).
+#   Review vẫn đánh giá cách trình bày TBD/rủi ro.
+# Ghi chú phương pháp: trích đoạn nguồn mới (S-R-xx) lấy qua công cụ WebFetch (đoạn ngắn); Agent 1 nên mở lại
+#   URL để chép nguyên văn vào Source Registry.
+
+review:
+  document: HLD
+  version: "0.1"
+  round: 1
+  verdict: REVISE
+  summary: {critical: 0, major: 4, minor: 12}
+  check_results:
+    # ---- common/review_checklist.yaml ----
+    - {check_id: GEN-01, result: pass, note: "Mọi FR/CON Must có section + decision (Bảng 45 khớp traceability của decision_log). CON-05 không có decision – hợp lệ (ràng buộc loại tài liệu). FR-09..FR-11 ở mức nguyên tắc theo Gate 0 Q-16."}
+    - {check_id: GEN-02, result: pass, note: "REQD DD-02 (F3216, locator /48, hw-module profile + reload trên NCS 540) và DD-10 (chỉ PCE-delegated) được tuân thủ. RCMD DD-03/DD-05/DD-07 được áp dụng, không bỏ qua."}
+    - {check_id: GEN-03, result: pass, note: "Không dùng tính năng 24.3.1/24.4.1; chênh lệch 7.8.1 (S-01) vs 24.2.21 được ghi R-03 + PoC trước LLD. Các điểm chỉ có INT-01 được đánh dấu (*) và đưa vào PoC-09."}
+    - {check_id: GEN-04, result: fail, note: "RC-01 (reachability/address family của PCEP-BGP-LS-BGP tới SR-PCE/RR), RC-02 (phân mảnh ring cell-site với 2 node border cùng summary – hành vi chưa mô tả, chưa có rủi ro)."}
+    - {check_id: GEN-05, result: pass, note: "Bảng 19, 39 nằm trong giới hạn công bố; N540X không có VSG được ghi R-10."}
+    - {check_id: GEN-06, result: pass, note: "Nguyên tắc lọc biên + bảo vệ CP/MP có (DD-16, approved mức TBD, R-23). Góp ý Minor RC-16."}
+    - {check_id: GEN-07, result: fail, note: "RC-04: 11.6 sao lưu/nâng cấp không có tiêu chí, decision hay rủi ro."}
+    - {check_id: GEN-08, result: fail, note: "RC-03 (quy tắc tô màu plane 129/130 không nhất quán với summary theo algorithm do cả 2 uPE biên quảng bá – DD-09 vs DD-05). Ngoài ra các lệch nhỏ RC-09, RC-11, RC-14."}
+    - {check_id: GEN-09, result: pass, note: "Không có địa chỉ từng node/cấu hình chi tiết (lệnh hw-module là điều kiện REQD của platform, chấp nhận). Quan sát Minor RC-10: phần 'Đề xuất bổ sung (cho Agent 2)' là nội dung quy trình nội bộ nằm trong tài liệu giao khách hàng."}
+    - {check_id: GEN-10, result: pass, note: "Mọi [S-xx-Eyy] tồn tại trong registry, đúng tier (S-01/S-02 tier A theo kiến trúc sư, ghi rõ ở Bảng 46). Mọi [DD-xx] tồn tại và approved. Không có trích dẫn sai nội dung/phiên bản; 3 trích dẫn chỉ hỗ trợ một phần (RC-05, RC-06, RC-07) – Minor, đã có nguồn tier A bổ sung."}
+    # ---- packs/sp-core-sr/review_checks.yaml ----
+    - {check_id: SR-RC-01, result: pass, note: "Feature được xác nhận tier A theo dòng platform + INT-01; gap còn lại (độ sâu SID N540X, SR-PCE SRv6, uDT46/ELAN trên N540X) được ghi rủi ro + PoC theo chỉ đạo kiến trúc sư. Microloop avoidance thiếu dòng trong Bảng 12 – reviewer đã xác minh tier A (RC-05)."}
+    - {check_id: SR-RC-02, result: pass, note: "Có nguyên tắc 1 MTU thống nhất + công thức (DD-12), giá trị TBD Q-19 theo phạm vi. Góp ý Minor RC-15 về độ đầy đủ của công thức."}
+    - {check_id: SR-RC-03, result: pass, note: "Phân cấp /24 -> /32 algo -> /40 domain -> /48 node, không chồng lặp giữa domain/algorithm/chức năng; summarize tại uPE biên. Góp ý Minor RC-08 (diễn đạt byte general-use)."}
+    - {check_id: SR-RC-04, result: pass, note: "Dẫn chiếu CST SRv6 (S-01) + config guide 24.x; Bảng 22 mô tả lỗi 1 uPE biên, link UPEB-1 - UPEB-2."}
+    - {check_id: SR-RC-05, result: pass, note: "TI-LFA mọi interface, mọi algorithm; ring two-connected; link mặc định, node/SRLG chờ Q-15 có tiebreaker. Góp ý Minor RC-14 về sơ đồ (b)."}
+    - {check_id: SR-RC-06, result: fail, note: "FAD nhất quán, locator riêng, có đo delay – đạt. Nhưng định nghĩa plane 129/130 (affinity) chưa khả thi/nhất quán trên ring cell-site 4 node khi summary theo algorithm do cả 2 uPE biên quảng bá (RC-03)."}
+    - {check_id: SR-RC-07, result: pass, note: "Inter-domain dùng SR-PCE PCE-delegated, 2 SR-PCE. Reachability tới PCE xem RC-01 (GEN-04)."}
+    - {check_id: SR-RC-08, result: pass, note: "2 uPE biên cho cặp domain AGG-ACC/CELL-SITE."}
+    - {check_id: SR-RC-09, result: pass, note: ">= 2 RR ở 2 failure domain (nguyên tắc, DD-11 approved mức TBD, R-21)."}
+    - {check_id: SR-RC-10, result: pass, note: "Locator 4/8, block 4/64, SID block 32/40 bit; scale N540X không công bố được ghi R-10; mô hình 2 CSG không chạm giới hạn."}
+    # ---- packs/common-mgmt-ops/review_checks.yaml ----
+    - {check_id: MGMT-RC-01, result: pass, note: "Hướng tạm OOB cho AGG/uPE; rủi ro mất quản trị CSG in-band ghi R-20."}
+    - {check_id: MGMT-RC-02, result: pass, note: "2 máy chủ AAA + local fallback (DD-18)."}
+    - {check_id: MGMT-RC-03, result: pass, note: "NTP >= 2 nguồn độc lập (DD-19)."}
+    - {check_id: MGMT-RC-04, result: fail, note: "RC-04."}
+    - {check_id: MGMT-RC-05, result: pass, note: "Nguyên tắc bảo vệ MP + LPTS/CoPP TBD (R-23). Thiếu nguyên tắc giao thức quản trị mã hóa – Minor RC-16."}
+
+comments:
+  # =====================================================================
+  # MAJOR
+  # =====================================================================
+  - id: RC-01
+    location: "6.1.4 Bảng 17; 6.1.5 Bảng 20-21; 6.1.7 Bảng 25; 6.1.8; 14 Bảng 42"
+    check_id: GEN-04
+    severity: Major
+    issue: >-
+      HLD không mô tả cách CSG (instance CELL-SITE) và các head-end đến được SR-PCE và RR. Policy redistribution tại
+      uPE biên chỉ cho phép summary locator theo algorithm và summary loopback (Bảng 21), prefix link không redistribute,
+      và Bảng 17 không có khối địa chỉ cho SR-PCE/RR/controller. Nếu SR-PCE (XRv 9000 hoặc Crosswork) hay RR out-of-path
+      đặt ngoài 2 instance IS-IS (vị trí TBD Q-18, DD-11) thì địa chỉ của chúng không nằm trong summary nào, nên phiên PCEP
+      từ CSG và phiên BGP overlay từ CSG có thể không thiết lập được. Điều này ảnh hưởng FR-14 (Must) và mọi dịch vụ.
+      DD-10 đã ghi hệ quả 'PCEP phải có reachability tới PCE từ cả 2 domain' nhưng HLD không đưa ý này vào thiết kế
+      hay chương 14. Ngoài ra S-06-E01 ghi SR-PCE hỗ trợ 'IPv4 control plane'. HLD chỉ nêu vế MPLS data plane (6.1.7, R-04)
+      mà bỏ qua vế IPv4 control plane, trong khi underlay đang thiết kế IPv6-only và IPv4 còn TBD (Q-14). Nếu PCEP chỉ chạy
+      được trên IPv4 thì Q-14 trở thành điều kiện chặn của FR-14.
+    recommendation: >-
+      Agent 2 bổ sung vào DD-06/DD-10/DD-11 (mức nguyên tắc, không cần chốt vị trí): (1) controller (SR-PCE, RR nếu
+      out-of-path) lấy địa chỉ trong khối loopback của AGG-ACC, hoặc có khối riêng được đưa vào prefix-set redistribution
+      AGG-ACC -> CELL-SITE; (2) nêu address family của PCEP/BGP-LS/BGP overlay (IPv6 hay cần IPv4) và gắn với Q-14/Q-18;
+      (3) thêm rủi ro mới (vd R-28 'reachability và address family của phiên control plane tới SR-PCE/RR từ CELL-SITE')
+      và test vào PoC-04: PCEP từ CSG tới SR-PCE qua summary. Agent 3 cập nhật 6.1.4 (Bảng 17), 6.1.5 (Bảng 21: prefix-set
+      gồm khối controller), 6.1.7 (Bảng 25) và chương 14.
+    requirement_ids: [FR-14, FR-04, FR-09, FR-10, FR-11]
+    evidence:
+      - {source_id: S-06-E01, section: "About SR-PCE", quote: "is supported on the MPLS data plane and IPv4 control plane.", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-sr-pce.html"}
+      - {source_id: DD-10, section: "implication", quote: "PCEP phải có reachability tới PCE từ cả 2 domain.", url: "projects/vnpt-srv6/03-design/decision_log.yaml"}
+      - {source_id: S-01-E09, section: "Redistribution between IS-IS instances", quote: "Redistribution between IGP instances should always utilize route policies with appropriate prefix-sets or tags", url: "https://xrdocs.io/design/blogs/latest-converged-sdn-transport-srv6"}
+    confidence: Medium
+    route_to: agent2
+
+  - id: RC-02
+    location: "6.1.5 Bảng 22 (dòng 'Split ring cell-site'); 9 Bảng 35 (dòng 'Lỗi kép trên cùng ring'); 13.2 Bảng 41; 14 Bảng 42"
+    check_id: GEN-04
+    severity: Major
+    issue: >-
+      Hành vi khi ring cell-site bị phân mảnh chưa được mô tả và chưa có rủi ro. Ca lỗi kép tiêu biểu là mất link CSG-1 -
+      CSG-2 cùng link UPEB-1 - UPEB-2: CSG-1 chỉ còn đến được qua UPEB-1, CSG-2 chỉ còn qua UPEB-2, nhưng cả 2 uPE biên vẫn
+      quảng bá cùng summary CELL-SITE vào AGG-ACC. Lưu lượng tới CSG-2 đi vào UPEB-1 có thể bị drop, đồng thời UPEB-1 phát UPA
+      cho locator CSG-2 làm PE đầu vào chuyển mạch hoặc coi CSG-2 mất dù CSG-2 vẫn đến được qua UPEB-2. RFC 9929 nêu rõ UPA
+      không giải quyết phân mảnh area/domain. Bảng 22 chỉ ghi 'Xem Đề xuất bổ sung' (phụ lục quy trình nội bộ), còn Bảng 35
+      ghi lỗi kép chỉ cô lập node giữa 2 điểm lỗi. Ghi như vậy chưa đúng với ca này: không node nào bị cô lập về vật lý
+      nhưng dịch vụ vẫn có thể mất do summary/UPA. Không có R-xx hay PoC tương ứng.
+    recommendation: >-
+      Agent 2 quyết định ở mức nguyên tắc: (a) chấp nhận và ghi rủi ro mới (lỗi kép gây phân mảnh CELL-SITE, mất dịch vụ
+      dù còn đường vật lý), hoặc (b) giảm thiểu, ví dụ xem xét S-12-E06 'IS-IS Partition Detection and Leakage of Specific
+      Route Advertisements' (đã có cho NCS 540 7.10.1; cần nguồn cho ASR 9000 vì cơ chế chạy trên uPE biên – route agent1).
+      Đồng thời thêm test phân mảnh vào PoC-02 hoặc PoC-10. Agent 3 sửa Bảng 22 và Bảng 35 để không còn tham chiếu phụ lục
+      quy trình và ghi đúng hành vi.
+    requirement_ids: [FR-12, FR-04, FR-15]
+    evidence:
+      - {source_id: S-R-04, section: "RFC 9929 Section 6", quote: "UPA is not meant to address an area/domain partition.", url: "https://www.rfc-editor.org/rfc/rfc9929.html"}
+      - {source_id: S-R-04, section: "RFC 9929 Section 6", quote: "each ABR or ASBR will generate UPAs for the destinations for which the reachability was lost locally.", url: "https://www.rfc-editor.org/rfc/rfc9929.html"}
+      - {source_id: S-01-E13, section: "Unreachable Prefix Announcement (UPA)", quote: "Summarization hides the state of longer prefixes within the aggregate summary", url: "https://xrdocs.io/design/blogs/latest-converged-sdn-transport-srv6"}
+      - {source_id: S-12-E06, section: "Feature history", quote: "IS-IS Partition Detection and Leakage of Specific Route Advertisements | Release 7.10.1", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configure-segment-routing-for-is-is-protocol.html"}
+    confidence: Medium
+    route_to: agent2
+
+  - id: RC-03
+    location: "6.1.7 'Quy tắc tô màu link cho plane 129/130', Bảng 24; 6.1.4 Bảng 18; 7.2 Bảng 32; SR-D-06"
+    check_id: SR-RC-06
+    severity: Major
+    issue: >-
+      Quy tắc dual-plane 129/130 chưa khả thi và chưa nhất quán với DD-05. (1) Ring CELL-SITE có 4 node và 4 link. Mỗi plane
+      muốn đến được cả CSG-1 và CSG-2 thì cần 3 link, nên quy tắc 'tô màu theo 2 nửa ring' không thể cho 2 plane link-disjoint
+      cùng phủ mọi CSG. Link CSG-1 - CSG-2 buộc phải dùng chung, hoặc mỗi plane chỉ phủ một phần ring. HLD chỉ nêu 2 link
+      dùng chung có thể có là AGG-1 - AGG-2 và UPEB-1 - UPEB-2. (2) Bảng 32 ghi 'Summary Algo 129, 130 tại uPE biên khác nhau',
+      trong khi DD-05/Bảng 18 cho cả 2 uPE biên quảng bá summary /40 của mọi algorithm. Nếu một uPE biên bị cắt khỏi plane A ở
+      một instance nhưng vẫn quảng bá summary Algo 129 vào instance kia, lưu lượng plane A có thể bị hút về uPE biên không có
+      đường trong plane. Kết quả là blackhole hoặc mất tính disjoint, tùy cách gán màu link UPEB-1 - UPEB-2. Đây không phải
+      trade-off R-14 đã được chấp nhận (R-14 chỉ là mất backup TI-LFA).
+    recommendation: >-
+      Agent 2 làm rõ trong DD-09 (mức nguyên tắc): (a) quy tắc tô màu trên ring cell-site, ví dụ link CSG-1 - CSG-2 thuộc
+      cả 2 plane, disjoint tính theo từng nguồn; (b) quan hệ giữa plane và summary theo algorithm tại 2 uPE biên, ví dụ Algo
+      129 chỉ redistribute/summarize tại UPEB-1 và Algo 130 chỉ tại UPEB-2, hoặc ghi rõ dựa vào việc summary chỉ sinh khi
+      có route thành phần; (c) tiêu chí đạt cho PoC-01/PoC-05: không blackhole, có disjoint end-to-end. Agent 3 cập nhật
+      6.1.7, 7.2 Bảng 32 và SR-D-06 sau khi DD-09 được sửa.
+    requirement_ids: [FR-13, FR-04]
+    evidence:
+      - {source_id: S-13-E04, section: "Flexible Algorithm – affinity", quote: "Flexible Algorithm computes a path that includes or excludes links that have specific colors, or combinations of colors.", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/enabling-segment-routing-flexible-algorithm.html"}
+      - {source_id: S-01-E16, section: "Flexible Algorithm", quote: "This allows each domain's SRv6 SIDs to be summarized per flex-algo at the /40 prefix length.", url: "https://xrdocs.io/design/blogs/latest-converged-sdn-transport-srv6"}
+      - {source_id: DD-09, section: "implication", quote: "Quy tắc tô màu phải giữ mỗi plane liên thông qua ranh giới (qua uPE biên khác nhau).", url: "projects/vnpt-srv6/03-design/decision_log.yaml"}
+    confidence: Medium
+    route_to: agent2
+
+  - id: RC-04
+    location: "11.6 Sao lưu cấu hình và nâng cấp phần mềm; 14 Bảng 42"
+    check_id: MGMT-RC-04
+    severity: Major
+    issue: >-
+      Section 11.6 chỉ ghi release cố định và 'chờ thông tin vận hành (Q-11)'. Không có tiêu chí, không có decision tương
+      ứng (DD-17..DD-21 không bao phủ sao lưu/nâng cấp) và không có rủi ro trong chương 14. Các mục TBD khác của chương 11
+      đều có decision approved mức tiêu chí kèm R-xx, riêng 11.6 thì không. MGMT-RC-04 và GEN-07 yêu cầu có sao lưu cấu hình
+      và quy trình nâng cấp. Với release cố định 24.2.21, cách áp dụng SMU/bản vá trong vòng đời cũng chưa được nêu.
+    recommendation: >-
+      Agent 2 thêm decision mức tiêu chí (hoặc mở rộng DD-21): sao lưu cấu hình off-box định kỳ và khi commit, khả năng
+      rollback cấu hình, nguyên tắc nâng cấp/SMU trên release cố định, nâng cấp từng node có rút lưu lượng (vd overload bit)
+      dựa vào ring two-connected. Ghi rủi ro mới gắn Q-11, hoặc trình kiến trúc sư chấp nhận rủi ro tại Gate 2. Agent 3 cập
+      nhật 11.6 và chương 14.
+    requirement_ids: [CON-08]
+    evidence:
+      - {source_id: "packs/common-mgmt-ops/review_checks.yaml", section: "MGMT-RC-04", quote: "Có sao lưu cấu hình và quy trình nâng cấp phần mềm", url: "packs/common-mgmt-ops/review_checks.yaml"}
+      - {source_id: S-18-E01, section: "What's New in Cisco IOS XR Release 24.2.21", quote: "Cisco IOS XR Release 24.2.21 is a service pack release for Cisco ASR 9000 Series routers.", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/general/release/notes/b-release-notes-asr9000-r24221.html"}
+    confidence: High
+    route_to: agent2
+
+  # =====================================================================
+  # MINOR
+  # =====================================================================
+  - id: RC-05
+    location: "6.1.1 Bảng 12; 6.1.6 Bảng 23 (Microloop avoidance); 6.1.7 (đo delay); 14 R-09"
+    check_id: SR-RC-01
+    severity: Minor
+    issue: >-
+      Microloop avoidance SRv6 (DD-07) có trong thiết kế nhưng không có dòng trong Bảng 12. Bằng chứng duy nhất là S-19-E08,
+      một TechNote chung không gắn release hay platform. Dòng 'Link delay measurement' của ASR 9010 dẫn S-07-E04, nhưng
+      trích đoạn này chỉ nói Flex-Algo dùng delay đã quảng bá, không xác nhận tính năng đo delay. Reviewer đã tìm được nguồn
+      tier A 24.x cho cả 2 điểm (S-R-01, S-R-02, S-R-03). NCS 540 hỗ trợ Link Delay Measurement từ 7.6.1, nên R-09 thu hẹp
+      còn xác nhận đích danh PID. Nguồn cũng yêu cầu IGP cấu hình point-to-point để flood giá trị delay, điều HLD chưa nêu.
+    recommendation: >-
+      Agent 1 đưa S-R-01..S-R-03 vào Source Registry. Agent 3 thêm dòng 'Microloop avoidance SRv6' vào Bảng 12, sửa cột tier A
+      của dòng đo delay, cập nhật mô tả R-09 (còn thiếu xác nhận đích danh N540X-16Z8Q2C-D, PoC-06 vẫn giữ) và thêm nguyên
+      tắc 'IS-IS network type point-to-point trên link transport' vào Bảng 13.
+    requirement_ids: [FR-12, FR-13]
+    evidence:
+      - {source_id: S-R-01, section: "Configuring SRv6 IS-IS Microloop Avoidance (Release 7.3.1)", quote: "The SRv6 Microloop Avoidance feature detects and addresses microloops that (might) occur after a topology change.", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-srv6-micro-sid.html"}
+      - {source_id: S-R-02, section: "Configuring SRv6 IS-IS Microloop Avoidance", quote: "This feature introduces support for implementing microloop avoidance using IS-IS SRv6.", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configure-segment-routing-over-ipv6.html"}
+      - {source_id: S-R-03, section: "Link Delay Measurement", quote: "From Cisco IOS XR Release 7.6.1 onwards, Cisco NCS 540 routers support the following features:", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configure-performance-measurement.html"}
+      - {source_id: S-R-03, section: "Link Delay Measurement", quote: "P2P configuration on IGP is required for flooding the value.", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configure-performance-measurement.html"}
+    confidence: High
+    route_to: agent1
+
+  - id: RC-06
+    location: "6.1.3 Bảng 15 (uN, uA – [S-03-E15]); 6.1.3 Bảng 15 (uB6 trên AGG/uPE)"
+    check_id: GEN-10
+    severity: Minor
+    issue: >-
+      [S-03-E15] được dẫn cho tên behavior uN, uA, nhưng trích đoạn trong registry chỉ là câu dẫn ('supports the following
+      SRv6 uSID behaviors and variants:') và không có tên behavior. Nội dung đúng ở nguồn (reviewer đã xác minh danh sách)
+      nhưng registry chưa có trích đoạn chứng minh. uB6 cho head-end ASR 9000 (AGG, uPE) chỉ dẫn S-10-E17/S-11-E02 của
+      NCS 540; S-04-E12 của ASR 9000 có trong registry nhưng không được dẫn.
+    recommendation: >-
+      Agent 1 thêm trích đoạn danh sách behavior (S-R-01 cho ASR 9000, S-R-02 cho NCS 540: uN/uA with PSP/USD, uDT4, uDT6).
+      Agent 3 dẫn thêm S-04-E12 cho uB6 trên ASR 9000.
+    requirement_ids: [FR-08]
+    evidence:
+      - {source_id: S-R-01, section: "Usage Guidelines and Limitations – General Guidelines and Limitations", quote: "uN with PSP/USD; uA with PSP/USD; uDT4; uDT6; uDT46", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-srv6-micro-sid.html"}
+      - {source_id: S-04-E12, section: "Manual SRv6-TE policy example", quote: "binding-sid dynamic behavior ub6-insert-reduced", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-srv6-traffic-engineering.html"}
+    confidence: High
+    route_to: agent1
+
+  - id: RC-07
+    location: "6.1.3 đoạn 'Quan hệ chuẩn' ([S-25-E01]); 15.4 Bảng 47 (uSID)"
+    check_id: GEN-10
+    severity: Minor
+    issue: >-
+      Câu 'uSID là cách gọi của Cisco; chuẩn IETF tương ứng là NEXT-CSID flavor trong RFC 9800 [S-25-E01]' dẫn một nguồn không
+      nói về uSID. Reviewer đã đọc toàn văn RFC 9800: không có từ 'uSID' hay 'micro-SID', và registry cũng đã cảnh báo điều này.
+      Mệnh đề ánh xạ vẫn đúng nhưng cần dẫn từ tài liệu Cisco.
+    recommendation: "Agent 3 dẫn S-R-02 (Cisco NCS 540 24.x) cho phần ánh xạ uSID <-> NEXT-CSID; giữ S-25-E01/E02 cho định nghĩa NEXT-CSID và LBL 32/CSID 16."
+    requirement_ids: [FR-08]
+    evidence:
+      - {source_id: S-R-02, section: "SRv6 Endpoint Behaviors Associated with uSID", quote: "A short notation for the NEXT-CSID End.DT behavior with the same pseudocode as End.DT4/End.DT6/End.DT46/End.DT2U/End.DT2M.", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configure-segment-routing-over-ipv6.html"}
+      - {source_id: S-25, section: "version_note (registry)", quote: "nội dung đã đọc không dùng từ 'uSID' – ánh xạ uSID (Cisco) <-> NEXT-CSID cần nêu theo tài liệu Cisco", url: "https://www.rfc-editor.org/rfc/rfc9800.html"}
+    confidence: High
+    route_to: agent3
+
+  - id: RC-08
+    location: "6.1.4 Bảng 19 (dòng 'Byte general-use trên NCS'); Bảng 18"
+    check_id: SR-RC-03
+    severity: Minor
+    issue: >-
+      Bảng 19 ghi 'Byte general-use trên NCS: 0 / Phải bằng 0', còn Bảng 18 dùng chính byte thứ 4 của uSID block để mã hóa
+      algorithm (fdbb:0001, 0002, 0003). Người đọc sẽ thấy 2 bảng mâu thuẫn. Theo bảng cấu trúc locator của CST, byte XY
+      định danh uSID block: 4 bit cao X là general-use identifier (phải bằng 0 trên NCS), 4 bit thấp Y là chỉ số Flex-Algo.
+      Thiết kế (X=0, Y=0..3) đúng nhưng diễn đạt sai.
+    recommendation: "Agent 3 sửa Bảng 19 và quy tắc 6.1.4: '4 bit general-use (nibble cao của byte thứ 4 trong uSID block) = 0; nibble thấp = chỉ số algorithm 0-3 (tối đa 16 block theo cấu trúc này)'."
+    requirement_ids: [FR-05, CON-07]
+    evidence:
+      - {source_id: S-R-05, section: "Locator allocation / addressing plan (bảng trường locator)", quote: "X (4 bits): General-use identifier ... Y (4 bits): ... identifies Flexible Algorithm", url: "https://xrdocs.io/design/blogs/latest-converged-sdn-transport-srv6"}
+      - {source_id: S-01-E21, section: "Locator allocation / addressing plan", quote: "General-use identifier, NCS platforms require this byte be set to 0", url: "https://xrdocs.io/design/blogs/latest-converged-sdn-transport-srv6"}
+    confidence: Medium
+    route_to: agent3
+
+  - id: RC-09
+    location: "HLD-D-00 (Hình 1); SR-D-06 (Hình 8)"
+    check_id: GEN-08
+    severity: Minor
+    issue: >-
+      Sơ đồ chưa khớp văn bản. HLD-D-00 vẽ RR chỉ nối tới uPE, trong khi mọi PE (CSG, uPE, uPE biên, AGG) đều peer tới RR
+      (DD-11). HLD-D-00 vẽ 'BGP-LS / PCEP' chỉ tới AGG và UPEB, trong khi head-end PCEP gồm CSG, uPE, AGG (DD-10, Bảng 25).
+      SR-D-06 thiếu PCEP từ AGG (head-end theo DD-10).
+    recommendation: "Agent 3: HLD-D-00 tách nhãn BGP-LS (AGG, UPEB) và PCEP (CSG, uPE, AGG); RR nối tới mọi nhóm PE. SR-D-06 thêm PCEP từ AGG-1/2."
+    requirement_ids: [FR-14]
+    evidence:
+      - {source_id: DD-10, section: "decision", quote: "Head-end gồm CSG, uPE, AGG.", url: "projects/vnpt-srv6/03-design/decision_log.yaml"}
+      - {source_id: DD-11, section: "decision", quote: "mọi PE (CSG, uPE, AGG) peer tới cả 2 RR bằng loopback", url: "projects/vnpt-srv6/03-design/decision_log.yaml"}
+    confidence: High
+    route_to: agent3
+
+  - id: RC-10
+    location: "Phần cuối 'Đề xuất bổ sung (cho Agent 2)'; 6.1.5 Bảng 22 ('Xem Đề xuất bổ sung')"
+    check_id: GEN-09
+    severity: Minor
+    issue: >-
+      Tài liệu giao khách hàng chứa phụ lục quy trình nội bộ (P-01..P-10 gửi Agent 2), và thân HLD (Bảng 22) tham chiếu tới
+      phụ lục này. Đây là nội dung workflow, không thuộc HLD.
+    recommendation: "Agent 3 chuyển phụ lục ra file làm việc riêng (vd 03-design/ hoặc ghi chú cho người điều phối) sau khi Agent 2 xử lý; thân HLD chỉ tham chiếu R-xx/Q-xx/PoC-xx."
+    requirement_ids: [CON-05]
+    evidence:
+      - {source_id: "common/review_checklist.yaml", section: "GEN-09", quote: "HLD không lẫn dữ liệu LLD; Slide không có nội dung ngoài HLD", url: "common/review_checklist.yaml"}
+    confidence: High
+    route_to: agent3
+
+  - id: RC-11
+    location: "3 Bảng 6 (CON-08) vs 15.2 Bảng 45 (CON-08)"
+    check_id: GEN-08
+    severity: Minor
+    issue: "Bảng 6 ghi CON-08 đáp ứng tại '6.1.1, 6.1.3, 11.6', còn Bảng 45 chỉ ghi '6.1.1, 6.1.3'."
+    recommendation: "Agent 3 thống nhất 2 bảng; Agent 2 cập nhật traceability trong decision_log nếu giữ 11.6."
+    requirement_ids: [CON-08]
+    evidence:
+      - {source_id: decision_log.traceability, section: "CON-08", quote: "hld_sections: [\"6.1.1\", \"6.1.3\"]", url: "projects/vnpt-srv6/03-design/decision_log.yaml"}
+    confidence: High
+    route_to: agent3
+
+  - id: RC-12
+    location: "6.1.2 Bảng 13 (Administrative distance); 6.1.5 Bảng 21"
+    check_id: GEN-08
+    severity: Minor
+    issue: >-
+      HLD yêu cầu 'AD khác nhau giữa 2 instance trên uPE biên' như một biện pháp chống loop nhưng không nêu instance nào được
+      ưu tiên và vì sao. Nguồn Cisco dùng AD để áp đặt preference giữa 2 instance. Không có nguyên tắc thì không review được
+      biện pháp này ở LLD.
+    recommendation: "Agent 2 nêu nguyên tắc ở DD-03, ví dụ route native của mỗi instance phải được ưu tiên hơn route học qua redistribution từ instance kia; hoặc ghi rõ đây là tiêu chí chốt ở LLD và đưa vào PoC-01."
+    requirement_ids: [FR-04, FR-15]
+    evidence:
+      - {source_id: S-09-E04, section: "Multi-Instance IS-IS", quote: "enforce the preference by configuring different administrative distances for the two instances.", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/routing/configuration/guide/b-routing-cg-asr9000-24xx/implementing-is-is.html"}
+    confidence: Medium
+    route_to: agent2
+
+  - id: RC-13
+    location: "6.1.7 Bảng 24/26; 7.2 Bảng 32 (Low-latency qua ranh giới)"
+    check_id: SR-RC-06
+    severity: Minor
+    issue: >-
+      HLD chưa nêu giới hạn của Flex-Algo 128 khi đi qua 2 instance. Qua summary redistribute, mỗi instance chỉ tối ưu delay
+      trong phạm vi của nó: CSG chọn uPE biên theo delay trong CELL-SITE, không theo delay end-to-end. Cisco có Flexible
+      Algorithm Prefix Metric cho đường tối ưu qua nhiều domain, và DD-08 có dẫn S-07-E02 nhưng HLD không đề cập. Hiện chỉ có
+      ODN qua SR-PCE cho 'ràng buộc E2E bổ sung'.
+    recommendation: "Agent 2 bổ sung vào DD-08: nêu low-latency qua Flex-Algo 128 là tối ưu từng domain; đánh giá FAPM với prefix redistribute giữa 2 instance trên 24.2.21 (kiểm chứng PoC-01); ODN qua SR-PCE dùng khi cần tối ưu E2E."
+    requirement_ids: [FR-13, FR-04]
+    evidence:
+      - {source_id: S-07-E02, section: "Flexible Algorithm Prefix Metric", quote: "provides a way to compute the best end-to-end Flexible Algorithm optimized paths across multiple areas or domains.", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/enabling-sr-flexible-algorithm.html"}
+      - {source_id: S-13-E01, section: "Flexible Algorithm Prefix Metric", quote: "the inability to compute the best path to a prefix in a remote area or remote IGP domain.", url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/enabling-segment-routing-flexible-algorithm.html"}
+    confidence: Medium
+    route_to: agent2
+
+  - id: RC-14
+    location: "6.1.6 mô tả Hình 7 mục (b); SR-D-05 subgraph B"
+    check_id: SR-RC-05
+    severity: Minor
+    issue: >-
+      Sơ đồ (b) vẽ backup CSG-1 -> CSG-2 -> UPEB-2 -> UPEB-1. Đường này chỉ đúng khi đích là chính UPEB-1. Với lưu lượng liên
+      domain, đích là summary AGG-ACC do cả 2 uPE biên quảng bá, nên đường post-convergence ra tại UPEB-2 và không đi tiếp
+      UPEB-2 -> UPEB-1. Ca 'node CSG-1 lỗi, UPEB-1 tới CSG-2 qua UPEB-2': với metric đồng nhất, UPEB-1 -> CSG-2 vốn là ECMP
+      (2 hop mỗi phía). Người đọc dễ hiểu sai vai trò của link UPEB-1 - UPEB-2.
+    recommendation: "Agent 3 ghi rõ đích của từng ví dụ: đích UPEB-1 (locator/loopback) và đích liên domain (summary, ra tại UPEB-2); ghi chú ECMP với metric đồng nhất."
+    requirement_ids: [FR-12]
+    evidence:
+      - {source_id: S-08-E01, section: "Protection types", quote: "Link protection — The link is excluded during the post-convergence backup path calculation.", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-ti-lfa.html"}
+    confidence: High
+    route_to: agent3
+
+  - id: RC-15
+    location: "6.1.9 Bảng 29 (Công thức MTU)"
+    check_id: SR-RC-02
+    severity: Minor
+    issue: >-
+      Công thức 'MTU dịch vụ lớn nhất + IPv6 header 40 byte + SRH khi chèn' chưa đủ để LLD tính giá trị. Công thức không nêu
+      header Ethernet bên trong (và tag VLAN) của dịch vụ L2VPN/EVPN được đóng gói, cũng không nêu kích thước SRH tối đa theo
+      ngân sách SID đã có ở Bảng 16. Theo S-03-E29, 2 carrier trong SRH tốn 40 byte, tương ứng H-Insert 12 SID của ASR 9000.
+    recommendation: "Agent 3 bổ sung vào Bảng 29: overhead tối đa = 40 (IPv6) + SRH tối đa theo ngân sách SID (vd 40 byte cho 2 carrier – S-03-E29, S-03-E19) + header L2 bên trong với dịch vụ L2. Giá trị MTU vẫn TBD Q-19."
+    requirement_ids: [FR-10, FR-08]
+    evidence:
+      - {source_id: S-03-E29, section: "Usage Guidelines – MTU overhead", quote: "6 uSIDs per uSID carrier results in 18 source-routing waypoints in only 40 bytes of overhead (in SRH).", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-srv6-micro-sid.html"}
+      - {source_id: S-03-E19, section: "Usage Guidelines – SID budget", quote: "Underlay H-Insert: 12 sids (2 carriers with 6 sids per carrier)", url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-srv6-micro-sid.html"}
+    confidence: High
+    route_to: agent3
+
+  - id: RC-16
+    location: "8 Bảng 34; 11.2"
+    check_id: MGMT-RC-05
+    severity: Minor
+    issue: >-
+      HLD chưa nêu nguyên tắc dùng giao thức quản trị mã hóa (vd SSH, SNMPv3, NETCONF over SSH; không telnet/SNMPv1-2c).
+      Nguyên tắc này không phụ thuộc Q-12 và là một phần của MGMT-RC-05.
+    recommendation: "Agent 3 thêm một dòng nguyên tắc vào chương 8 hoặc 11.2 (thuộc phạm vi 'bảo vệ management plane' của DD-16 đã approved); chi tiết vẫn TBD Q-12."
+    requirement_ids: []
+    evidence:
+      - {source_id: "packs/common-mgmt-ops/review_checks.yaml", section: "MGMT-RC-05", quote: "Management plane được bảo vệ (ACL/CoPP, giao thức mã hóa)", url: "packs/common-mgmt-ops/review_checks.yaml"}
+    confidence: High
+    route_to: agent3
+
+new_sources:
+  - id: S-R-01
+    title: "Segment Routing Configuration Guide for Cisco ASR 9000, IOS XR 24.1.x-24.4.x – Configure SRv6 with Micro-SIDs"
+    note: "Cùng URL với S-03; trích đoạn bổ sung (Agent 1 hợp nhất vào S-03)."
+    url: "https://www.cisco.com/c/en/us/td/docs/routers/asr9000/software/24xx/segment-routing/configuration/guide/b-segment-routing-cg-asr9000-24xx/configure-srv6-micro-sid.html"
+    tier: A
+    version: "IOS XR 24.1.x-24.4.x"
+    excerpts:
+      - {section: "Usage Guidelines and Limitations – General Guidelines and Limitations", quote: "uN with PSP/USD; uA with PSP/USD; uDT4; uDT6; uDT46 (danh sách sau câu dẫn S-03-E15)"}
+      - {section: "Configuring SRv6 IS-IS Microloop Avoidance (Release 7.3.1)", quote: "The SRv6 Microloop Avoidance feature detects and addresses microloops that (might) occur after a topology change."}
+      - {section: "Configuring SRv6 Flexible Algorithm under IS-IS", quote: "Configure the delay probe under the interface."}
+  - id: S-R-02
+    title: "Segment Routing Configuration Guide for Cisco NCS 540, IOS XR 24.1.x-24.4.x – Configure SRv6"
+    note: "Cùng URL với S-10; trích đoạn bổ sung (Agent 1 hợp nhất vào S-10). Không nêu đích danh PID."
+    url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configure-segment-routing-over-ipv6.html"
+    tier: A
+    version: "IOS XR 24.1.x-24.4.x"
+    excerpts:
+      - {section: "Configuring SRv6 IS-IS Microloop Avoidance", quote: "This feature introduces support for implementing microloop avoidance using IS-IS SRv6."}
+      - {section: "Configuring SRv6 Flexible Algorithm under IS-IS – step 4", quote: "Configure the delay probe under the interface."}
+      - {section: "Usage Guidelines and Limitations (SRv6 Micro-Segment)", quote: "uN with PSP/USD; uA with PSP/USD; uDT4; uDT6 (không có uDT46/uDT2U/uDT2M trong danh sách – khớp R-07)"}
+      - {section: "SRv6 Endpoint Behaviors Associated with uSID", quote: "A short notation for the NEXT-CSID End.DT behavior with the same pseudocode as End.DT4/End.DT6/End.DT46/End.DT2U/End.DT2M."}
+  - id: S-R-03
+    title: "Segment Routing Configuration Guide for Cisco NCS 540, IOS XR 24.1.x-24.4.x – Configure Performance Measurement"
+    url: "https://www.cisco.com/c/en/us/td/docs/iosxr/ncs5xx/segment-routing/24xx/b-segment-routing-cg-24xx-ncs540/configure-performance-measurement.html"
+    tier: A
+    version: "IOS XR 24.1.x-24.4.x"
+    note: "Phần đọc được không liệt kê biến thể NCS 540 bị loại trừ; chưa đọc hết chương (215k ký tự) – Agent 1 kiểm tra phần còn lại để tìm giới hạn theo PID."
+    excerpts:
+      - {section: "Link Delay Measurement", quote: "From Cisco IOS XR Release 7.6.1 onwards, Cisco NCS 540 routers support the following features: (Link Delay Measurement)"}
+      - {section: "Link Delay Measurement", quote: "The PM for link delay uses the IP/UDP packet format defined in RFC 5357 (TWAMP-Light) for probes."}
+      - {section: "Link Delay Measurement", quote: "P2P configuration on IGP is required for flooding the value."}
+  - id: S-R-04
+    title: "RFC 9929 – IGP Unreachable Prefix Announcement"
+    note: "Cùng URL với S-27; trích đoạn bổ sung Section 6 (partition, nhiều ABR)."
+    url: "https://www.rfc-editor.org/rfc/rfc9929.html"
+    tier: B
+    version: "RFC 9929"
+    excerpts:
+      - {section: "Section 6", quote: "each ABR or ASBR will generate UPAs for the destinations for which the reachability was lost locally."}
+      - {section: "Section 6", quote: "UPA is not meant to address an area/domain partition."}
+      - {section: "Section 5", quote: "Processing of the received UPAs is optional and SHOULD be controlled by the configuration at the receiver."}
+  - id: S-R-05
+    title: "Cisco Converged SDN Transport SRv6 Transport HLD (CST SRv6 1.0) – bảng trường locator"
+    note: "Cùng URL với S-01; trích đoạn bổ sung cho cấu trúc byte XY của uSID block."
+    url: "https://xrdocs.io/design/blogs/latest-converged-sdn-transport-srv6"
+    tier: A
+    version: "CST SRv6 1.0 – IOS-XR 7.8.1"
+    excerpts:
+      - {section: "Locator allocation / addressing plan", quote: "XY (8 bits): Together identifies the uSID block; X (4 bits): General-use identifier; Y (4 bits): ... identifies Flexible Algorithm"}
+      - {section: "Locator allocation / addressing plan", quote: "so we must leak /128 UPAs from the core into each access domain matching the remote domain prefixes"}
+
+pack_update_proposal:
+  - {pack_id: sp-core-sr, type: review_check, ref: "pack_update_proposals/agent4.yaml#SR-RC-11", summary: "Reachability và address family của phiên control plane (PCEP, BGP-LS, BGP overlay) tới controller/RR qua ranh giới summary/redistribution"}
+  - {pack_id: sp-core-sr, type: review_check, ref: "pack_update_proposals/agent4.yaml#SR-RC-12", summary: "Hành vi khi domain bị phân mảnh với nhiều node border cùng quảng bá summary (UPA không giải quyết partition)"}
+  - {pack_id: sp-core-sr, type: review_check, ref: "pack_update_proposals/agent4.yaml#SR-RC-06-ext", summary: "Flex-Algo dual-plane: khả thi trên topology thực và nhất quán với summary theo algorithm tại node border"}

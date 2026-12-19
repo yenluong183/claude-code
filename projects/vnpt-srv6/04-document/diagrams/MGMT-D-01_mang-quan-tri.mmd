@@ -1,0 +1,30 @@
+%% MGMT-D-01 – Mạng quản trị (logical) – HLD v0.1, section 11.1
+%% Nguồn: DD-17 (mức tiêu chí/TBD). Sơ đồ KHUNG theo hướng tạm – vẽ lại khi có Q-09.
+flowchart LR
+  subgraph NOC["Hệ thống quản trị VNPT – TBD (Q-09, Q-10)"]
+    NMS["NMS / collector"]
+    AAA["AAA"]
+    NTP["NTP"]
+  end
+  OOB["Mạng OOB<br/>(hướng tạm: nếu có sẵn tại site AGG/uPE)"]
+  subgraph AAS["Site AGG / uPE / UPEB – ASR 9010"]
+    AGGM["Cổng quản trị AGG, uPE, UPEB"]
+  end
+  subgraph CSS["Site cell-site – N540X-16Z8Q2C-D"]
+    CSGM["CSG-1, CSG-2<br/>management VRF"]
+  end
+  INB["In-band: management VRF truyền trên SRv6<br/>(hướng tạm cho CSG; rủi ro R-20)"]
+  GW["Điểm nối management VRF tới hệ thống quản trị – TBD"]
+
+  AGGM ---|"OOB (hướng tạm)"| OOB
+  OOB --- NOC
+  CSGM -.->|"in-band"| INB
+  INB -.-> GW
+  GW -.- NOC
+
+  classDef tbd fill:#eeeeee,color:#333,stroke:#666,stroke-dasharray: 4 3;
+  classDef agg fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  class NMS,AAA,NTP,OOB,INB,GW tbd;
+  class AGGM agg;
+  class CSGM csg;

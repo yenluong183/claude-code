@@ -1,0 +1,27 @@
+%% MGMT-D-02 – Luồng dịch vụ quản trị (logical) – HLD v0.1, section 11.2 - 11.4
+%% Nguồn: DD-18, DD-19, DD-20, DD-10 (mức tiêu chí/TBD). Sơ đồ KHUNG – vẽ lại khi có Q-09, Q-10, Q-18.
+flowchart LR
+  DEV["Thiết bị: AGG, uPE, UPEB (ASR 9010)<br/>CSG (N540X-16Z8Q2C-D)"]
+  AAA1["AAA-1"]
+  AAA2["AAA-2"]
+  LOCAL["Tài khoản local fallback"]
+  NTP1["NTP nguồn 1"]
+  NTP2["NTP nguồn 2 (độc lập)"]
+  COL["Syslog / SNMP / telemetry collector – TBD (Q-10)"]
+  PCEM["Giám sát SR policy qua SR-PCE / Crosswork – nếu dùng (Q-18)"]
+  PTP["PTP / SyncE – ngoài phạm vi (CON-10)"]
+
+  DEV -->|"AAA – giao thức TBD (Q-09)"| AAA1
+  DEV -->|"AAA – giao thức TBD (Q-09)"| AAA2
+  DEV -.->|"khi mất AAA"| LOCAL
+  DEV -->|"NTP"| NTP1
+  DEV -->|"NTP"| NTP2
+  DEV -->|"log, counter, KPI SRv6: delay Flex-Algo, SR policy, UPA, adjacency 2 instance"| COL
+  DEV -.->|"BGP-LS báo cáo SR policy"| PCEM
+
+  classDef dev fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef tbd fill:#eeeeee,color:#333,stroke:#666,stroke-dasharray: 4 3;
+  classDef out fill:#ffffff,color:#999,stroke:#bbb,stroke-dasharray: 2 2;
+  class DEV dev;
+  class AAA1,AAA2,LOCAL,NTP1,NTP2,COL,PCEM tbd;
+  class PTP out;

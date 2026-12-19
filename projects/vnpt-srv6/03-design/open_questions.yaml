@@ -1,0 +1,200 @@
+# Open Questions – vnpt-srv6 (Agent 2, lượt 1, 2026-12-19) – cho Gate 1
+# Gồm: (A) điểm kiến trúc sư cần quyết tại Gate 1 (mới, phát sinh từ thiết kế);
+#      (B) câu Medium/Low mang từ Design Brief (Gate 0 quyết định để TBD);
+#      (C) việc cần xác minh (nguồn/lab) gắn với rủi ro chương 14.
+# Mỗi câu ghi hướng tạm (proposed_default) mà HLD đang dùng; HLD không tự lấp số liệu.
+# Lượt 2 (sau Gate 1, 2026-12-19): đóng Q-22..Q-27, Q-30 theo state.yaml gate1_answers (ghi answer + applied_to).
+#   Q-28, Q-29, Q-31 giữ open (xác minh Cisco + PoC 13.2). Q-32 giữ open, ghi chú quyết định "không research thêm".
+
+open_questions:
+  # ---------------- (A) Điểm kiến trúc sư cần quyết tại Gate 1 ----------------
+  - id: Q-22
+    text: "Link uPE biên 1 - uPE biên 2 có tham gia cả 2 IS-IS instance (AGG-ACC và CELL-SITE) để ring cell-site khép kín trong IGP không?"
+    impact: Medium
+    blocks: [DD-04, DD-07, "6.1.2"]
+    proposed_default: "Có – tham gia cả 2 instance (S-09-E02 cho phép dùng chung interface khi instance-id khác nhau)."
+    status: closed
+    answer: "Gate 1: link giữa 2 uPE biên tham gia cả 2 instance (AGG-ACC và CELL-SITE); ring CSG khép kín trong CELL-SITE."
+    applied_to: [DD-03, DD-04, DD-05, DD-07, "6.1.1", "6.1.2", "6.1.5", "6.1.6", SR-D-01, SR-D-02, SR-D-05]
+    origin: new
+  - id: Q-23
+    text: "Mô hình đường disjoint: (a) Flex-Algo dual-plane 129/130 theo affinity; (b) SR-PCE tính disjoint; (c) kết hợp. Có chấp nhận trade-off: trong plane Flex-Algo disjoint, TI-LFA có thể không có backup (R-14)?"
+    impact: Medium
+    blocks: [DD-09, DD-10, "6.1.7"]
+    proposed_default: "(c) kết hợp."
+    status: closed
+    answer: "Gate 1: disjoint kết hợp – Flex-Algo dual-plane (129/130) + SR-PCE cho disjoint giữa head-end; ghi rủi ro R-14."
+    applied_to: [DD-07, DD-09, DD-10, "6.1.6", "6.1.7", "7.2", R-14]
+    origin: new
+  - id: Q-24
+    text: "Loopback: khối ULA riêng summarize theo domain (đề xuất) hay đặt loopback trong locator Algo 0 của node (S-19-E05)?"
+    impact: Low
+    blocks: [DD-06, DD-05]
+    proposed_default: "Khối riêng, giữ khối cha SRv6 /24 chỉ dành SRv6 (S-01-E19)."
+    status: closed
+    answer: "Gate 1: loopback ở khối địa chỉ riêng, ngoài locator."
+    applied_to: [DD-06, "6.1.4"]
+    origin: new
+  - id: Q-25
+    text: "Level IS-IS trong mỗi instance: Level-2-only (đề xuất, lựa chọn dự án) hay khác?"
+    impact: Low
+    blocks: [DD-03]
+    proposed_default: "Level-2-only cho cả 2 instance."
+    status: closed
+    answer: "Gate 1: mỗi IS-IS instance chạy Level-2-only."
+    applied_to: [DD-03, "6.1.2"]
+    origin: new
+  - id: Q-26
+    text: "Có link trực tiếp AGG1 - AGG2 không (Topology.jpg không thể hiện rõ)?"
+    impact: Medium
+    blocks: [DD-04, "6.1.1", "9"]
+    proposed_default: "Không giả định; HLD vẽ theo Topology.jpg và ghi TBD."
+    status: closed
+    answer: "Gate 1: có link trực tiếp AGG-1 - AGG-2 (trong instance AGG-ACC)."
+    applied_to: [DD-04, DD-07, DD-09, "5.1", "6.1.1", "6.1.2", "6.1.6", "9", SR-D-01, SR-D-02, SR-D-05]
+    origin: new
+  - id: Q-27
+    text: "Locator/loopback riêng của uPE biên (thuộc domain AGG-ACC) quảng bá trong instance CELL-SITE thế nào: cấu hình locator trong cả 2 instance hay chỉ dựa vào summary AGG-ACC do uPE biên quảng bá? Cần xác minh theo tài liệu Cisco/lab."
+    impact: Medium
+    blocks: [DD-05, DD-06]
+    proposed_default: "TBD ở LLD sau khi Agent 1 bổ sung nguồn; HLD ghi nguyên tắc: CSG phải đến được locator từng uPE biên trực tiếp."
+    status: closed
+    answer: "Gate 1: quảng bá locator uPE biên trong CELL-SITE theo khuyến nghị CST (S-01) và DD-05 – locator/loopback uPE biên nằm trong summary AGG-ACC mà 2 uPE biên quảng bá vào CELL-SITE kèm UPA; kiểm chứng PoC-03 (R-17)."
+    applied_to: [DD-05, DD-06, "6.1.4", "6.1.5", R-17, PoC-03]
+    origin: new
+  - id: Q-30
+    text: "Có kế hoạch PoC/lab để kiểm chứng thiết kế CST SRv6 (kiểm chứng ở 7.8.1) trên 24.2.21 với ASR 9010 gen 5 + N540X-16Z8Q2C-D không? Phạm vi tối thiểu: redistribution + UPA, Flex-Algo qua ranh giới, TI-LFA trên CSG, ODN từ CSG qua SR-PCE."
+    impact: Medium
+    blocks: ["14", R-02, R-03, R-06]
+    proposed_default: "Đề xuất có PoC trước LLD."
+    status: closed
+    answer: "Gate 1: có PoC/lab trước LLD; HLD ghi PoC là điều kiện trước LLD kèm danh sách test (R-02, R-03, các điểm chỉ dựa trên INT-01)."
+    applied_to: [DD-03, DD-05, DD-08, DD-09, DD-10, "13.2 (PoC-01..PoC-10)", "14"]
+    origin: new
+
+  # ---------------- (C) Xác minh cần Cisco/Agent 1 ----------------
+  - id: Q-28
+    text: "Xác nhận N540X-16Z8Q2C-D @24.2.21 hỗ trợ link delay measurement (performance measurement) cho Flex-Algo metric delay; có chấp nhận bật đo delay trên mọi link?"
+    impact: Medium
+    blocks: [DD-08, R-09]
+    proposed_default: "Đề xuất bật; Agent 1 bổ sung nguồn tier A."
+    status: open
+    note: "Gate 1: chưa trả lời – giữ là câu hỏi xác minh với Cisco; đưa vào PoC-06 (outline 13.2)."
+    origin: new
+  - id: Q-29
+    text: "Xác nhận độ sâu SID trên N540X-16Z8Q2C-D (Max-H-Insert / Max-H-Encap – ví dụ output ghi 3 SID, không ghi model) và cách đếm (SID hay uSID) cho TI-LFA repair và SRv6-TE head-end."
+    impact: Medium
+    blocks: [DD-02, DD-07, DD-10, R-01]
+    proposed_default: "Ring cell-site 4 node nên repair list ngắn; vẫn cần xác minh."
+    status: open
+    note: "Gate 1: chưa trả lời – giữ là câu hỏi xác minh với Cisco; đưa vào PoC-07 (outline 13.2)."
+    origin: new
+  - id: Q-31
+    text: "Tài liệu SR-PCE (XRv 9000) hoặc Crosswork Network Controller đúng phiên bản mô tả hỗ trợ SRv6 multi-domain (S-06-E01 ghi SR-PCE hỗ trợ MPLS data plane); hành vi policy PCE-delegated khi mất cả 2 PCE."
+    impact: Medium
+    blocks: [DD-10, R-04, R-05]
+    proposed_default: "Chờ Q-18 rồi Agent 1 bổ sung nguồn."
+    status: open
+    note: "Gate 1: chưa trả lời – giữ là câu hỏi xác minh với Cisco; đưa vào PoC-04, PoC-08 (outline 13.2)."
+    origin: new
+  - id: Q-32
+    text: "Bổ sung nguồn cho BFD (DD-15), RR/BGP SRv6 services (DD-11), bảo vệ biên SRv6 (DD-16), và nguồn pack common-mgmt-ops (DD-17..DD-21) vào Source Registry."
+    impact: Low
+    blocks: [DD-11, DD-15, DD-16, DD-17, DD-18, DD-19, DD-20, DD-21]
+    proposed_default: "Agent 1 research bổ sung ở vòng sau."
+    status: open
+    note: "Gate 1 gate1_decisions: DD-11, DD-15..DD-21 approve mức tiêu chí/TBD, 'không research thêm' ở lượt HLD. Giữ open để người điều phối/kiến trúc sư quyết định đóng hoặc hoãn sang lượt sau."
+    origin: new
+
+  # ---------------- (B) Mang từ Design Brief (Medium/Low – TBD theo Gate 0) ----------------
+  - id: Q-15
+    text: "Mục tiêu thời gian hội tụ và mức bảo vệ TI-LFA (link/node/SRLG); có dữ liệu cáp/duct chung (SRLG) không; SLA sẵn sàng?"
+    impact: Medium
+    blocks: [DD-07, DD-15, "9"]
+    proposed_default: "TI-LFA link protection mặc định; node/SRLG và giá trị hội tụ TBD."
+    status: open
+    origin: brief
+  - id: Q-17
+    text: "Giới hạn mở rộng cần định cỡ (số CSG tối đa mỗi ring, số ring CSG mỗi cặp uPE biên, tổng node 3-5 năm)?"
+    impact: Medium
+    blocks: [DD-06, DD-03, "12"]
+    proposed_default: "Cấu trúc 8 bit domain + 8 bit node (255 node/domain, S-01-E20)."
+    status: open
+    origin: brief
+  - id: Q-18
+    text: "SR-PCE/Crosswork có sẵn hay triển khai mới; sản phẩm/phiên bản; vị trí đặt?"
+    impact: Medium
+    blocks: [DD-10, DD-20]
+    proposed_default: "2 SR-PCE dự phòng; sản phẩm và vị trí TBD."
+    status: open
+    origin: brief
+  - id: Q-19
+    text: "MTU end-to-end yêu cầu (MTU dịch vụ lớn nhất, MTU hỗ trợ interface)?"
+    impact: Medium
+    blocks: [DD-12]
+    proposed_default: "Một MTU thống nhất trên mọi link transport; giá trị TBD."
+    status: open
+    origin: brief
+  - id: Q-20
+    text: "Số VRF/EVI mỗi loại dịch vụ; loại EVPN (VPWS/ELAN)?"
+    impact: Medium
+    blocks: [DD-14, "lượt thiết kế dịch vụ"]
+    proposed_default: "Chỉ nguyên tắc ở HLD lượt này."
+    status: open
+    origin: brief
+  - id: Q-08
+    text: "Băng thông, tốc độ link từng lớp, mô hình lưu lượng, QoS/class dịch vụ?"
+    impact: Medium
+    blocks: ["10", DD-04, DD-15]
+    proposed_default: "Chương 10 TBD."
+    status: open
+    origin: brief
+  - id: Q-09
+    text: "Mạng OOB, hệ thống AAA, máy chủ NTP hiện có?"
+    impact: Medium
+    blocks: [DD-17, DD-18, DD-19]
+    proposed_default: "Nêu tiêu chí, chưa chốt."
+    status: open
+    origin: brief
+  - id: Q-10
+    text: "Hệ thống giám sát/logging/telemetry, OSS/NMS, yêu cầu lưu log?"
+    impact: Medium
+    blocks: [DD-20]
+    proposed_default: "Nêu tiêu chí, chưa chốt."
+    status: open
+    origin: brief
+  - id: Q-12
+    text: "Yêu cầu bảo mật/tuân thủ: bảo vệ control plane, lọc SRv6/SID tại biên, xác thực IGP/BGP, quy định nội bộ VNPT?"
+    impact: Medium
+    blocks: [DD-16, "8"]
+    proposed_default: "Nguyên tắc lọc biên tại AGG hướng VN-2."
+    status: open
+    origin: brief
+  - id: Q-14
+    text: "Có cần IPv4 cho loopback/link/quản lý không? Số AS BGP (hay private AS làm ví dụ)? Khối ULA thật?"
+    impact: Medium
+    blocks: [DD-06, DD-11]
+    proposed_default: "IPv6-only ULA ví dụ fdbb::/16; IPv4 và AS TBD."
+    status: open
+    origin: brief
+  - id: Q-11
+    text: "Mức tự động hóa mong muốn, công cụ/kỹ năng đội vận hành?"
+    impact: Low
+    blocks: [DD-21]
+    proposed_default: "Nêu tiêu chí."
+    status: open
+    origin: brief
+  - id: Q-13
+    text: "Mốc thời gian dự án và ngân sách?"
+    impact: Low
+    blocks: ["1"]
+    proposed_default: "Không ảnh hưởng thiết kế."
+    status: open
+    origin: brief
+  - id: Q-21
+    text: "Xác nhận A-05 (Cell-Site Gateway/Router cùng domain, CSG = Cell-Site Gateway) và A-09 (điểm cuối dịch vụ ngoài phạm vi, qua handoff tại AGG)."
+    impact: Low
+    blocks: ["3", DD-13]
+    proposed_default: "HLD dùng cách hiểu A-05, A-09."
+    status: open
+    origin: brief

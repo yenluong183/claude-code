@@ -1,0 +1,52 @@
+%% SR-D-02 – IGP domain (logical) – HLD v0.1, section 6.1.2 (tham chiếu ở 5.2)
+%% Nguồn: DD-03 (Gate 1 Q-22, Q-25), DD-04 (Gate 1 Q-26), DD-05. Nhãn cạnh = instance IS-IS mà link tham gia.
+flowchart LR
+  subgraph I1["IS-IS instance AGG-ACC – Level-2-only – instance-id riêng"]
+    AGG1["AGG-1"]
+    AGG2["AGG-2"]
+    UPE1["UPE-1"]
+    UPE2["UPE-2"]
+    UPE3["UPE-3"]
+    UPE4["UPE-4"]
+    UPE5["UPE-5"]
+  end
+
+  subgraph BORDER["Node border – chạy 2 instance, cùng loopback, NET riêng mỗi instance, AD khác nhau"]
+    UPEB1["UPEB-1<br/>AGG-ACC + CELL-SITE"]
+    UPEB2["UPEB-2<br/>AGG-ACC + CELL-SITE"]
+  end
+
+  subgraph I2["IS-IS instance CELL-SITE – Level-2-only – instance-id riêng"]
+    CSG1["CSG-1"]
+    CSG2["CSG-2"]
+  end
+
+  AGG1 ---|"AGG-ACC"| AGG2
+  AGG1 ---|"AGG-ACC"| UPE1
+  UPE1 ---|"AGG-ACC"| UPE2
+  UPE2 ---|"AGG-ACC"| UPE3
+  UPE3 ---|"AGG-ACC"| AGG2
+  AGG1 ---|"AGG-ACC"| UPE4
+  UPE4 ---|"AGG-ACC"| UPEB1
+  UPE5 ---|"AGG-ACC"| AGG2
+  UPEB2 ---|"AGG-ACC"| UPE5
+
+  UPEB1 ===|"AGG-ACC + CELL-SITE (1 interface, 2 instance)"| UPEB2
+
+  UPEB1 ---|"CELL-SITE"| CSG1
+  CSG1 ---|"CELL-SITE"| CSG2
+  CSG2 ---|"CELL-SITE"| UPEB2
+
+  NOTE["Trao đổi prefix giữa 2 instance: chỉ redistribution có route-policy (prefix-set + tag) tại UPEB-1/UPEB-2.<br/>Không route leaking L1/L2. Prefix link không redistribute."]
+  BORDER -.- NOTE
+
+  classDef agg fill:#7b3a10,color:#fff,stroke:#333;
+  classDef upe fill:#1f5f7f,color:#fff,stroke:#333;
+  classDef upeb fill:#0b3c5d,color:#fff,stroke:#f2a900,stroke-width:3px;
+  classDef csg fill:#e8f4fa,color:#0b3c5d,stroke:#1f5f7f;
+  classDef note fill:#fffbe6,color:#333,stroke:#c9a800;
+  class AGG1,AGG2 agg;
+  class UPE1,UPE2,UPE3,UPE4,UPE5 upe;
+  class UPEB1,UPEB2 upeb;
+  class CSG1,CSG2 csg;
+  class NOTE note;

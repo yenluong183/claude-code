@@ -1,0 +1,6 @@
+# Bổ sung URL đã kiểm chứng khi dùng pack lần đầu.
+sources:
+  - {key: rfc-tacacs, title: "RFC 8907 – TACACS+ Protocol", vendor: IETF, doc_type: standard, version: "", url: "https://www.rfc-editor.org/rfc/rfc8907", tier: B}
+  - {key: rfc-ntpv4, title: "RFC 5905 – NTPv4", vendor: IETF, doc_type: standard, version: "", url: "https://www.rfc-editor.org/rfc/rfc5905", tier: B}
+  - {key: rfc-syslog, title: "RFC 5424 – The Syslog Protocol", vendor: IETF, doc_type: standard, version: "", url: "https://www.rfc-editor.org/rfc/rfc5424", tier: B}
+  - {key: rfc-netconf, title: "RFC 6241 – NETCONF", vendor: IETF, doc_type: standard, version: "", url: "https://www.rfc-editor.org/rfc/rfc6241", tier: B}

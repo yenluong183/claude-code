@@ -1,0 +1,9 @@
+# Cấu hình Claude Code riêng của máy (quyền, đường dẫn cục bộ)
+.claude/settings.local.json
+
+# Rác hệ điều hành / editor
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+__pycache__/
